@@ -1,0 +1,22 @@
+.needs <std>
+.needs <Async>
+
+import Database from "../aflat_db";
+import {createDatabase, openDatabase} from "../aflat_db" under adb;
+
+mutable Database _db = NULL;
+
+private async fn getDB() -> loan Database {
+    if _db != NULL
+    return _db;
+
+    const adr db_path = "/tmp/aflat_registry_db.db";
+    match (await adb.openDatabase(db_path)) {
+        Ok(&&db) => _db = $db,
+        Err(_) => {
+            const let database = (await adb.createDatabase(db_path)).expect("Failed to create db");
+            _db = $database;
+        }
+    };
+    return _db;
+};
