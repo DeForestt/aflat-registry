@@ -1,0 +1,9 @@
+.needs <std>
+
+import uni_string from "uni_string";
+import {print} from "uni_string" under uni;
+
+fn main() -> int {
+    uni.print(`Hello, World!\n`);
+    return 0;
+};
