@@ -6,7 +6,7 @@ import {createDatabase, openDatabase} from "../aflat_db" under adb;
 
 mutable Database _db = NULL;
 
-private async fn getDB() -> loan Database {
+export async fn get_db() -> loan Database {
     if _db != NULL
     return _db;
 

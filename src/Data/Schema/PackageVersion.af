@@ -1,0 +1,47 @@
+.needs <std>
+
+import Table from "../../aflat_db/Table";
+import TableSchema, ColumnSchema from "../../aflat_db/Schemas";
+import IndexSchema from "../../aflat_db/Index";
+import uni_string from "uni_string";
+import {Text, Long} from "../../aflat_db/Schemas/Types" under db_type;
+import {get_db} from "../mod.af" under connection;
+
+export fn id_index() -> local uni_string {
+    return uni_string("package_versions_by_id");
+};
+
+export fn package_index() -> local uni_string {
+    return uni_string("package_versions_by_package");
+};
+
+export fn package_version_index() -> local uni_string {
+    return uni_string("package_versions_by_package_version");
+};
+
+export async fn table() -> Table! {
+    const let db = await connection.get_db();
+    match (await db.table(`package_versions`)) {
+        Ok(&&table) => return table,
+        _ => {}
+    };
+
+    const let columns = [
+        new ColumnSchema(`id`, db_type.Text(), false),
+        new ColumnSchema(`package_id`, db_type.Text(), false),
+        new ColumnSchema(`version`, db_type.Text(), false),
+        new ColumnSchema(`commit`, db_type.Text(), false),
+        new ColumnSchema(`published_at`, db_type.Long(), false),
+        new ColumnSchema(`published_by_key_id`, db_type.Text(), false),
+        new ColumnSchema(`package_version_key`, db_type.Text(), false)
+    ];
+    const let schema = new TableSchema(`package_versions`, $columns, []);
+    const let __table = (await db.createTable($schema))!;
+    const let id_schema = new IndexSchema(id_index().clone(), 0, true);
+    const let __id_index = (await db.createIndex(`package_versions`, $id_schema))!;
+    const let package_schema = new IndexSchema(package_index().clone(), 1, false);
+    const let __package_index = (await db.createIndex(`package_versions`, $package_schema))!;
+    const let version_schema = new IndexSchema(package_version_index().clone(), 6, true);
+    const let __version_index = (await db.createIndex(`package_versions`, $version_schema))!;
+    return await db.table(`package_versions`);
+};
