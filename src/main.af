@@ -2,8 +2,11 @@
 
 import uni_string from "uni_string";
 import {print} from "uni_string" under uni;
+import Server from "./Server";
 
 fn main() -> int {
+    let server = Server();
+    server.listen();
     uni.print(`Hello, World!\n`);
     return 0;
 };
