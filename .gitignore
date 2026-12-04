@@ -1,1 +1,5 @@
 ./bin
+/src/flat_log/
+/flat_log.aflat.cfg
+/src/aflat_db/
+/aflat_db.aflat.cfg
