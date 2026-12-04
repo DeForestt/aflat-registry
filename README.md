@@ -8,6 +8,18 @@ This project was generated with the AFlat toolchain. Use the commands below to b
 - `aflat test` - build and run the configured test target.
 - `aflat test --coverage` - report executable production lines covered by tests.
 
+## Formatting
+
+Run `afmt --inplace path/to/file.af` to format AFlat source. Enable the
+repository's pre-commit formatting check after cloning with:
+
+```sh
+git config --local core.hooksPath .githooks
+```
+
+The hook checks staged AFlat files and asks you to format and stage them again
+if needed. It requires `afmt` on your PATH.
+
 Coverage excludes the test tree and dependencies added with `aflat install`; unreached lines are flagged as possibly dead or untested.
 
 ## Inspecting Code
