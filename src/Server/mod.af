@@ -1,0 +1,30 @@
+.needs <std>
+.needs <server>
+
+import Server from "HTTP/Server" under server;
+import {methodToString} from "HTTP" under http;
+import GET, POST, PUT, DELETE from "HTTP/Endpoints";
+import unordered_map from "Collections/unordered_map";
+import {info} from "../flat_log" under log;
+
+
+class Server signs server.Server {
+
+	fn logRequest() -> unordered_map::<adr, adr> : Middleware {
+		unordered_map::<adr, adr> val = {
+			"before": fn (Server __s, HTTPMessage &&req) {
+				log.info(`[{http.methodToString(req.method)}] {req.endpoint}\n`);
+				return req;
+			},
+			"after": fn (Server __s, HTTPMessage __req, HTTPResponse &&r) {
+				log.info(`\t{r.getStatusCode()} {r.getStatusMessage()}\n`);
+				return r;
+			}
+		};
+		return val;
+	};
+
+  fn init() {
+    return my;
+  };
+};
