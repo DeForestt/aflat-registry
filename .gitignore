@@ -1,4 +1,6 @@
-./bin
+/bin/
+/.cache/
+/.aflat/
 /src/flat_log/
 /flat_log.aflat.cfg
 /src/aflat_db/
