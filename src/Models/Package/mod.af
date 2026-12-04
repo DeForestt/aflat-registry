@@ -1,0 +1,16 @@
+.needs <std>
+
+import uni_string from "uni_string";
+
+class Package {
+    uni_string id = $id;
+    uni_string name = $name;
+    uni_string repository_url = $repository_url;
+    uni_string owner_user_id = $owner_user_id;
+    uni_string description = $description;
+    i64 created_at = created_at;
+
+    fn init(uni_string &&id, uni_string &&name, uni_string &&repository_url, uni_string &&owner_user_id, uni_string &&description, i64 created_at) -> Self {
+        return my;
+    };
+};
