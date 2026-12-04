@@ -1,0 +1,14 @@
+.needs <std>
+import uni_string from "uni_string";
+
+class ApiKey {
+    uni_string id = $id;
+    uni_string user_id = $user_id;
+    uni_string secret_hash = $secret_hash;
+    i64 published_at = published_at;
+    i64 revoked_at = revoked_at;
+
+    fn init(uni_string &&id, uni_string &&user_id, uni_string &&secret_hash, i64 published_at, i64 revoked_at) -> Self {
+        return my;
+    };
+};
