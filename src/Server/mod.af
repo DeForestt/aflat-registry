@@ -12,17 +12,17 @@ import {accept, reject} from "Utils/result" under res;
 
 class Server signs server.Server {
 
-	fn logRequest() -> unordered_map::<adr, adr> : Middleware {
-    return logger.hooks();
-	};
+    fn logRequest() -> unordered_map::<adr, adr> : Middleware {
+        return logger.hooks();
+    };
 
-  fn index() : GET("/", [logger.DYNAMIC()]) {
-    let resp = new HTTPResponse("Hello World", "200", "OK");
-    resp.addHeader("Content-Type", "text/html");
-    return res.accept($resp);
-  };
+    fn index() : GET("/", [logger.DYNAMIC()]) {
+        let resp = new HTTPResponse("Hello World", "200", "OK");
+        resp.addHeader("Content-Type", "text/html");
+        return res.accept($resp);
+    };
 
-  fn init() {
-    return my;
-  };
+    fn init() {
+        return my;
+    };
 };
