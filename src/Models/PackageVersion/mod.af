@@ -1,0 +1,34 @@
+.needs <std>
+import uni_string from "uni_string";
+import Package from "../Package";
+import ApiKey from "../ApiKey";
+
+union VersionSymbol {
+    Compatable,
+    Close,
+    Exact
+};
+
+class Version {
+    VersionSymbol symbol = $symbol;
+    u64 major = major;
+    u64 minor = minor;
+    u64 patch = patch;
+
+    fn init(VersionSymbol &&symbol, u64 major, u64 minor, u64 patch) -> Self {
+        return my;
+    };
+};
+
+class PackageVersion {
+    uni_string id = $id;
+    Package package = $package;
+    Version version = $version;
+    uni_string commit = $commit;
+    i64 published_at = published_at;
+    ApiKey publishing_key = $publishing_key;
+
+    fn init(uni_string &&id, Package &&package, Version &&version, uni_string &&commit, i64 published_at, ApiKey &&publishing_key) -> Self {
+        return my;
+    };
+};
