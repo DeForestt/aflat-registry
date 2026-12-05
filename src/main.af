@@ -5,7 +5,7 @@ import {print} from "uni_string" under uni;
 import Server from "./Server";
 
 fn main() -> int {
-    let server = Server();
+    let server = new Server();
     server.listen();
     uni.print(`Hello, World!\n`);
     return 0;
