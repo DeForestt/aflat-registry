@@ -19,7 +19,8 @@ export async fn mint(uni_string &&user_id) -> uni_string! {
     const i64 published_at = now[0] * #1000 + now[1] / #1000000;
     let key = key_p1.concat(key_p2);
     let hash = crypto.sha_256(key);
-    let api_key = new ApiKey(crypto.uuid_v4()!, $user_id, hash.clone(), published_at, #0);
+    let id = crypto.uuid_v4()!;
+    let api_key = new ApiKey($id, $user_id, hash.clone(), published_at, #0);
 
     let __created = (await data.create_key(api_key))!;
     return key;

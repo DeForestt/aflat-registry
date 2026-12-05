@@ -1,0 +1,48 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, afterEach, assertTrue} from "ATest" under test;
+import {mint} from "../Auth/Keys" under auth;
+import {find_by_user_id} from "../Data/Repositories/ApiKey" under keys;
+import {sha_256} from "Crypto" under crypto;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+
+export fn register() -> void {
+    test.describe("API key minting", fn () {
+        test.afterEach(fn () {
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+
+        test.it("returns a secret and stores its hash with the user", fn () {
+            const let user = `mint-test-user`;
+            const let secret = (run auth.mint(user.clone())).expect("Failed to mint key");
+            const let stored = (run keys.find_by_user_id(user)).expect("Failed to find minted key");
+            const local let hash = crypto.sha_256(secret);
+
+            test.assertTrue(secret.len() > 0);
+            test.assertTrue(stored.user_id == user);
+            test.assertTrue(stored.secret_hash == hash);
+            test.assertTrue(!(stored.secret_hash == secret));
+            test.assertTrue(stored.published_at > #0);
+            test.assertTrue(stored.revoked_at == #0);
+        });
+
+        test.it("mints distinct secrets for different users", fn () {
+            const let first = (run auth.mint(`mint-test-user-1`)).expect("First mint failed");
+            const let second = (run auth.mint(`mint-test-user-2`)).expect("Second mint failed");
+            test.assertTrue(!(first == second));
+        });
+
+        test.it("rejects a second key for the same user", fn () {
+            const let user = `mint-test-duplicate-user`;
+            const let first = (run auth.mint(user.clone())).expect("First mint failed");
+            test.assertTrue((run auth.mint(user.clone())).isErr());
+            const let stored = (run keys.find_by_user_id(user)).expect("Original key missing");
+            const local let hash = crypto.sha_256(first);
+            test.assertTrue(stored.secret_hash == hash);
+        });
+    });
+    return;
+};
