@@ -1,0 +1,28 @@
+.needs <std>
+.needs <asm>
+
+import uni_string from "uni_string";
+import {uuid_v4, sha_256} from "Crypto" under crypto;
+import {resultWrapper, accept, reject} from "Utils/result" under res;
+import ApiKey from "../../Models/ApiKey";
+import {create_key} from "../../Data/Repositories/ApiKey" under data;
+
+export async fn mint(uni_string &&user_id) -> uni_string! {
+    let key_p2 = crypto.uuid_v4()!;
+    let key_p1 = crypto.uuid_v4()!;
+
+    long[2] now;
+    if sys_clock_gettime(0, now) < 0 {
+        return res.reject::<uni_string>("Failed to get time");
+    };
+
+    const i64 published_at = now[0] * #1000 + now[1] / #1000000;
+    let key = key_p1.concat(key_p2);
+    let hash = crypto.sha_256(key);
+    let api_key = new ApiKey(crypto.uuid_v4()!, $user_id, hash.clone(), published_at, #0);
+
+    let __created = (await data.create_key(api_key))!;
+    return key;
+};
+
+
