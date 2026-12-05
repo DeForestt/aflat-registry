@@ -6,8 +6,9 @@ import {uuid_v4, sha_256} from "Crypto" under crypto;
 import {resultWrapper, accept, reject} from "Utils/result" under res;
 import ApiKey from "../../Models/ApiKey";
 import {create_key} from "../../Data/Repositories/ApiKey" under data;
+import JsonSerializable from "JSON/Property";
 
-export async fn mint(uni_string &&user_id) -> uni_string! {
+export async fn mint_key(uni_string &&user_id) -> uni_string! {
     let key_p2 = crypto.uuid_v4()!;
     let key_p1 = crypto.uuid_v4()!;
 

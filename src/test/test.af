@@ -4,6 +4,7 @@
 import {beforeAll, beforeEach, afterEach, afterAll, describe, it, itSkip, fix, getFixture, assertEqual, assertTrue, summary} from "ATest" under test;
 import {register} from "./ApiKey" under api_key_tests;
 import {register} from "./AuthKeys" under auth_key_tests;
+import {register} from "./ServerKeys" under server_key_tests;
 
 class HookState {
     mutable bool beforeAllRan = false;
@@ -64,6 +65,7 @@ fn main() -> int {
 
     api_key_tests.register();
     auth_key_tests.register();
+    server_key_tests.register();
 
     test.summary();
     return 0;

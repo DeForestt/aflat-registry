@@ -1,0 +1,35 @@
+.needs <std>
+
+import JSON from "JSON";
+import {Object, String} from "JSON" under json_value;
+import {parse} from "JSON/Parse" under json;
+import HTTPResponse from "HTTP";
+import uni_string from "uni_string";
+import {mint_key} from "../Auth/Keys" under auth;
+
+export fn mint(uni_string body) -> HTTPResponse {
+    let parsed = match json.parse(body.cstr()) {
+        Ok(val) => resolve val,
+        Err(_) => return new HTTPResponse("Invalid JSON", "400", "Bad Request")
+    };
+
+    let user_id = match parsed.get("userId") {
+        Some(id) => resolve match id.asString() {
+            Ok(v) => resolve v,
+            Err(_) => return new HTTPResponse("Missing userId in body", "400", "Bad Request")
+        },
+        None => return new HTTPResponse("Missing userId in body", "400", "Bad Request")
+    };
+
+    let key = match (run auth.mint_key(new uni_string(user_id))) {
+        Ok(&&k) => resolve $k,
+        Err(_) => return new HTTPResponse("Failed to provision key", "500", "Internal Server Error")
+    };
+
+    let json_body = json_value.Object({});
+    let __set = json_body.set("key", json_value.String(key.cstr())).expect("Failed to build key response");
+    let text = json_body.stringify();
+    let response = new HTTPResponse(text.cstr(), "200", "OK");
+    response.addHeader("Content-Type", "application/json");
+    return response;
+};

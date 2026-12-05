@@ -1,0 +1,44 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertTrue} from "ATest" under test;
+import {mint} from "../Server/Keys" under handler;
+import {parse} from "JSON/Parse" under json;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+import uni_string from "uni_string";
+
+export fn register() -> void {
+    test.describe("Key minting HTTP handler", fn () {
+        test.it("rejects malformed and invalid requests", fn () {
+            const let malformed = new uni_string("{");
+            const let missing = new uni_string("{}");
+            const let wrong_type = new uni_string("{\"userId\":42}");
+            const let a = handler.mint(malformed);
+            const let b = handler.mint(missing);
+            const let c = handler.mint(wrong_type);
+            test.assertTrue(a.getStatusCode() == "400");
+            test.assertTrue(b.getStatusCode() == "400");
+            test.assertTrue(c.getStatusCode() == "400");
+        });
+
+        test.it("returns a JSON key and handles duplicate provisioning", fn () {
+            const let body = new uni_string("{\"userId\":\"server-key-test\"}");
+            const let response = handler.mint(body);
+            test.assertTrue(response.getStatusCode() == "200");
+            test.assertTrue(response.getHeader("Content-Type").isSome());
+            const let text = response.getBody();
+            const let parsed = json.parse(text).expect("Expected JSON response");
+            const let field = parsed.get("key").expect("Expected key field");
+            const let key = field.asString().expect("Expected string key");
+            const let key_string = new uni_string(key);
+            test.assertTrue(key_string.len() > 0);
+
+            const let duplicate = handler.mint(body);
+            test.assertTrue(duplicate.getStatusCode() == "500");
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+    });
+    return;
+};

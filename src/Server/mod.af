@@ -8,6 +8,9 @@ import unordered_map from "Collections/unordered_map";
 import {info} from "../flat_log" under log;
 import {hooks, DYNAMIC} from "../flat_log/Middleware" under logger;
 import {accept, reject} from "Utils/result" under res;
+import HTTPMessage from "HTTP";
+import uni_string from "uni_string";
+import {mint} from "./Keys" under keys;
 
 
 class Server signs server.Server {
@@ -20,6 +23,12 @@ class Server signs server.Server {
         let resp = new HTTPResponse("Hello World", "200", "OK");
         resp.addHeader("Content-Type", "text/html");
         return res.accept($resp);
+    };
+
+    fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
+        let body = new uni_string(msg.body.cstr());
+        let response = keys.mint(body);
+        return res.accept($response);
     };
 
     fn init() {
