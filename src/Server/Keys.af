@@ -1,11 +1,21 @@
 .needs <std>
 
 import JSON from "JSON";
-import {Object, String} from "JSON" under json_value;
 import {parse} from "JSON/Parse" under json;
 import HTTPResponse from "HTTP";
 import uni_string from "uni_string";
+import JsonSerializable from "JSON/Property";
+import json_field, TypedJsonProperty from "JSON/Property/Fields";
 import {mint_key} from "../Auth/Keys" under auth;
+
+class MintKeyResponse signs JsonSerializable {
+    @json_field
+    adr key = "";
+
+    fn init() -> Self {
+        return my;
+    };
+};
 
 export fn mint(uni_string body) -> HTTPResponse {
     let parsed = match json.parse(body.cstr()) {
@@ -26,8 +36,9 @@ export fn mint(uni_string body) -> HTTPResponse {
         Err(_) => return new HTTPResponse("Failed to provision key", "500", "Internal Server Error")
     };
 
-    let json_body = json_value.Object({});
-    let __set = json_body.set("key", json_value.String(key.cstr())).expect("Failed to build key response");
+    let response_body = new MintKeyResponse();
+    response_body.key = key.cstr();
+    let json_body = response_body.serialize();
     let text = json_body.stringify();
     let response = new HTTPResponse(text.cstr(), "200", "OK");
     response.addHeader("Content-Type", "application/json");
