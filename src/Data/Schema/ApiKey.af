@@ -7,12 +7,12 @@ import uni_string from "uni_string";
 import {Text, Long} from "../../aflat_db/Schemas/Types" under db_type;
 import {get_db} from "../mod.af" under connection;
 
-export fn id_index() -> local uni_string {
-    return uni_string("api_keys_by_id");
+export fn id_index() -> uni_string {
+    return new uni_string("api_keys_by_id");
 };
 
-export fn user_index() -> local uni_string {
-    return uni_string("api_keys_by_user_id");
+export fn user_index() -> uni_string {
+    return new uni_string("api_keys_by_user_id");
 };
 
 export async fn table() -> Table! {
@@ -31,9 +31,9 @@ export async fn table() -> Table! {
     ];
     const let schema = new TableSchema(`api_keys`, $columns, []);
     const let __table = (await db.createTable($schema))!;
-    const let id_schema = new IndexSchema(id_index().clone(), 0, true);
+    const let id_schema = new IndexSchema(id_index(), 0, true);
     const let __id_index = (await db.createIndex(`api_keys`, $id_schema))!;
-    const let user_schema = new IndexSchema(user_index().clone(), 1, true);
+    const let user_schema = new IndexSchema(user_index(), 1, true);
     const let __user_index = (await db.createIndex(`api_keys`, $user_schema))!;
     return await db.table(`api_keys`);
 };

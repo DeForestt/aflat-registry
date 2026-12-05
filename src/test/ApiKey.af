@@ -1,0 +1,62 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, beforeEach, afterEach, assertTrue} from "ATest" under test;
+import ApiKey from "../Models/ApiKey";
+import {create_key, find_by_id, find_by_user_id} from "../Data/Repositories/ApiKey" under keys;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+import {print} from "io" under io;
+
+export fn register() -> void {
+    test.describe("API key repository", fn () {
+        test.beforeEach(fn () {
+            const let key = new ApiKey(`registry-test-api-key-1`, `registry-test-api-user-1`, `test-secret-hash`, #12345, #0);
+            test.assertTrue((run keys.create_key(key)).isOk());
+        });
+
+        test.afterEach(fn () {
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+
+        test.it("creates and retrieves a key by ID and user ID", fn () {
+            const let id = `registry-test-api-key-1`;
+            const let user = `registry-test-api-user-1`;
+            const let result = run keys.find_by_id(id);
+            if result.isErr() {
+                const let message = result.unwrapErr().render();
+                io.print(message.cstr());
+                io.print("\n");
+                test.assertTrue(false);
+                return;
+            };
+            const let by_id = result.expect("API key lookup by ID failed");
+            test.assertTrue(by_id.id == id);
+            test.assertTrue(by_id.user_id == user);
+            test.assertTrue(by_id.secret_hash == `test-secret-hash`);
+            test.assertTrue(by_id.published_at == #12345);
+            test.assertTrue(by_id.revoked_at == #0);
+
+            const let by_user = (run keys.find_by_user_id(user)).expect("API key lookup by user ID failed");
+            test.assertTrue(by_user.id == id);
+        });
+
+        test.it("rejects duplicate IDs and user IDs", fn () {
+            const let id = `registry-test-api-key-1`;
+            const let user = `registry-test-api-user-1`;
+            const let duplicate_id = new ApiKey(id.clone(), `registry-test-api-user-other`, `hash`, #1, #0);
+            const let duplicate_user = new ApiKey(`registry-test-api-key-other`, user.clone(), `hash`, #1, #0);
+            test.assertTrue((run keys.create_key(duplicate_id)).isErr());
+            test.assertTrue((run keys.create_key(duplicate_user)).isErr());
+        });
+
+        test.it("reports missing keys", fn () {
+            const let missing = `registry-test-api-key-missing`;
+            test.assertTrue((run keys.find_by_id(missing)).isErr());
+            test.assertTrue((run keys.find_by_user_id(missing)).isErr());
+        });
+    });
+
+    return;
+};

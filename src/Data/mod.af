@@ -6,6 +6,15 @@ import {createDatabase, openDatabase} from "../aflat_db" under adb;
 
 mutable Database _db = NULL;
 
+export fn close_db() -> void {
+    if _db != NULL {
+        const Database db = _db;
+        db.close();
+        _db = NULL;
+    };
+    return;
+};
+
 export async fn get_db() -> loan Database {
     if _db != NULL
     return _db;

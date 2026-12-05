@@ -1,0 +1,66 @@
+.needs <std>
+
+import ApiKey from "../../Models/ApiKey";
+import Table from "../../aflat_db/Table";
+import Row from "../../aflat_db/Row";
+import uni_string from "uni_string";
+import Error from "Utils/Error";
+import {Text, Long} from "../../aflat_db/DBValue" under db_value;
+import {table, id_index, user_index} from "../Schema/ApiKey" under schema;
+
+private fn from_row(Row row) -> ApiKey! {
+    const let id = row.getByName(`id`)!.asText()!;
+    const let user_id = row.getByName(`user_id`)!.asText()!;
+    const let secret_hash = row.getByName(`secret_hash`)!.asText()!;
+    const i64 published_at = row.getByName(`published_at`)!.asLong()!;
+    const i64 revoked_at = row.getByName(`revoked_at`)!.asLong()!;
+    return new ApiKey($id, $user_id, $secret_hash, published_at, revoked_at);
+};
+
+private async fn find(Table table, immutable uni_string index, immutable uni_string value) -> ApiKey! {
+    const let key = db_value.Text(value.clone());
+    const let id = (await table.findByIndex(index, key))!;
+    const let row = (await table.getById(id))!;
+    return from_row(row);
+};
+
+export async fn find_by_id(immutable uni_string id) -> ApiKey! {
+    const let table = (await schema.table())!;
+    const let index = schema.id_index();
+    return await find(table, index, id);
+};
+
+export async fn find_by_user_id(immutable uni_string user_id) -> ApiKey! {
+    const let table = (await schema.table())!;
+    const let index = schema.user_index();
+    return await find(table, index, user_id);
+};
+
+// Callers must serialize creates; the index checks and insert are not atomic.
+// Use a fresh table for each operation: findByIndex can leave the table's
+// index iterator partway through, which would make insert skip indexes.
+export async fn create_key(immutable ApiKey key) -> bool! {
+    const let id_table = (await schema.table())!;
+    const let id = db_value.Text(key.id.clone());
+    const let id_index = schema.id_index();
+    if (await id_table.findByIndex(id_index, id)).isOk() {
+        return new Error("API key ID already exists");
+    };
+    const let user_id = db_value.Text(key.user_id.clone());
+    const let user_index = schema.user_index();
+    const let user_table = (await schema.table())!;
+    if (await user_table.findByIndex(user_index, user_id)).isOk() {
+        return new Error("User already has an API key");
+    };
+
+    const let row = new Row([
+        db_value.Text(key.id.clone()),
+        db_value.Text(key.user_id.clone()),
+        db_value.Text(key.secret_hash.clone()),
+        db_value.Long(key.published_at),
+        db_value.Long(key.revoked_at)
+    ]);
+    const let insert_table = (await schema.table())!;
+    const let __id = (await insert_table.insert(row))!;
+    return true;
+};
