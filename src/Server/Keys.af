@@ -7,6 +7,8 @@ import uni_string from "uni_string";
 import JsonSerializable from "JSON/Property";
 import json_field, TypedJsonProperty from "JSON/Property/Fields";
 import {mint_key} from "../Auth/Keys" under auth;
+import Error from "Utils/Error";
+import {len} from "strings" under strings;
 
 class MintKeyResponse signs JsonSerializable {
     @json_field
@@ -17,21 +19,34 @@ class MintKeyResponse signs JsonSerializable {
     };
 };
 
+class MintKeyRequest signs JsonSerializable {
+    @json_field
+    adr userId = "";
+
+    fn init() -> Self {
+        return my;
+    };
+
+    fn init(const JSON obj) -> Self! {
+        const let __loaded = (my.loadFromJSON(obj))!;
+        if strings.len(my.userId.get()) == 0 {
+            return new Error("Missing userId in body");
+        };
+        return my;
+    };
+};
+
 export fn mint(uni_string body) -> HTTPResponse {
-    let parsed = match json.parse(body.cstr()) {
-        Ok(val) => resolve val,
-        Err(_) => return new HTTPResponse("Invalid JSON", "400", "Bad Request")
-    };
-
-    let user_id = match parsed.get("userId") {
-        Some(id) => resolve match id.asString() {
+    let req_body = match json.parse(body.cstr()) {
+        Ok(val) => resolve match new MintKeyRequest(val) {
             Ok(v) => resolve v,
-            Err(_) => return new HTTPResponse("Missing userId in body", "400", "Bad Request")
+            Err(e) => return new HTTPResponse(e.render().cstr(), "400", "Bad Request")
         },
-        None => return new HTTPResponse("Missing userId in body", "400", "Bad Request")
+        Err(e) => return new HTTPResponse(e.render().cstr(), "400", "Bad Request")
     };
 
-    let key = match (run auth.mint_key(new uni_string(user_id))) {
+
+    let key = match (run auth.mint_key(new uni_string(req_body.userId))) {
         Ok(&&k) => resolve $k,
         Err(_) => return new HTTPResponse("Failed to provision key", "500", "Internal Server Error")
     };

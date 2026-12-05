@@ -14,12 +14,20 @@ export fn register() -> void {
             const let malformed = new uni_string("{");
             const let missing = new uni_string("{}");
             const let wrong_type = new uni_string("{\"userId\":42}");
+            const let empty = new uni_string("{\"userId\":\"\"}");
             const let a = handler.mint(malformed);
             const let b = handler.mint(missing);
             const let c = handler.mint(wrong_type);
+            const let d = handler.mint(empty);
             test.assertTrue(a.getStatusCode() == "400");
             test.assertTrue(b.getStatusCode() == "400");
             test.assertTrue(c.getStatusCode() == "400");
+            test.assertTrue(d.getStatusCode() == "400");
+            const let parse_error = json.parse(malformed.cstr());
+            const let parse_message = parse_error.unwrapErr().render();
+            test.assertTrue(a.getBody() == parse_message);
+            test.assertTrue(b.getBody() == "Error: Missing userId in body");
+            test.assertTrue(d.getBody() == "Error: Missing userId in body");
         });
 
         test.it("returns a JSON key and handles duplicate provisioning", fn () {
