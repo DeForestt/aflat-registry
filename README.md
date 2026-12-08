@@ -18,6 +18,12 @@ Tests use and delete `/tmp/aflat_registry_db.db`. Run them with
 environment or `.env` sets a different path. Do not run them while a server
 is using that scratch database.
 
+The Fly configuration mounts a 1 GB `registry_data` volume at
+`/var/lib/aflat-registry` and allows the machine to stop when idle. The
+database lives on that volume across restarts. Use a single machine: Fly
+volumes are per-machine and are not replicated. Deploy with
+`fly deploy --ha=false` to avoid creating an additional machine.
+
 ## Formatting
 
 Run `afmt --inplace path/to/file.af` to format AFlat source. Enable the
