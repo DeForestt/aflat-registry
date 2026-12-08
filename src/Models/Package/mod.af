@@ -7,10 +7,11 @@ class Package {
     uni_string name = $name;
     uni_string repository_url = $repository_url;
     uni_string owner_user_id = $owner_user_id;
+    uni_string owner_key_id = $owner_key_id;
     uni_string description = $description;
     i64 created_at = created_at;
 
-    fn init(uni_string &&id, uni_string &&name, uni_string &&repository_url, uni_string &&owner_user_id, uni_string &&description, i64 created_at) -> Self {
+    fn init(uni_string &&id, uni_string &&name, uni_string &&repository_url, uni_string &&owner_user_id, uni_string &&owner_key_id, uni_string &&description, i64 created_at) -> Self {
         return my;
     };
 };

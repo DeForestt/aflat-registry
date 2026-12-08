@@ -27,6 +27,7 @@ export async fn package_table() -> Table! {
         new ColumnSchema(`name`, db_type.Text(), false),
         new ColumnSchema(`repository_url`, db_type.Text(), false),
         new ColumnSchema(`owner_user_id`, db_type.Text(), false),
+        new ColumnSchema(`owner_key_id`, db_type.Text(), false),
         new ColumnSchema(`description`, db_type.Text(), true),
         new ColumnSchema(`created_at`, db_type.Long(), false)
     ];

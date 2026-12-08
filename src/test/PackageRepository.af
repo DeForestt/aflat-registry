@@ -21,7 +21,7 @@ export fn register() -> void {
                 None => {},
                 Some(_) => test.assertTrue(false)
             };
-            const let package = new Package(`package-id`, name.clone(), new uni_string("https://example.com/repo.git"), `owner-id`, `description`, #1234);
+            const let package = new Package(`package-id`, name.clone(), new uni_string("https://example.com/repo.git"), `owner-id`, `owner-key-id`, `description`, #1234);
             test.assertTrue((run packages.insert_package(package)).isOk());
             const let found = (run packages.find_by_name(name)).expect("Package lookup failed");
             match found {
@@ -30,6 +30,7 @@ export fn register() -> void {
                     test.assertTrue(item.name == name);
                     test.assertTrue(item.repository_url == "https://example.com/repo.git");
                     test.assertTrue(item.owner_user_id == `owner-id`);
+                    test.assertTrue(item.owner_key_id == `owner-key-id`);
                     test.assertTrue(item.description == `description`);
                     test.assertTrue(item.created_at == #1234);
                 },

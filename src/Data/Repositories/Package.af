@@ -13,9 +13,10 @@ private fn from_row(Row row) -> Package! {
     const let name = row.getByName(`name`)!.asText()!;
     const let repository = row.getByName(`repository_url`)!.asText()!;
     const let owner = row.getByName(`owner_user_id`)!.asText()!;
+    const let owner_key = row.getByName(`owner_key_id`)!.asText()!;
     const let description = row.getByName(`description`)!.asText()!;
     const i64 created = row.getByName(`created_at`)!.asLong()!;
-    return new Package($id, $name, $repository, $owner, $description, created);
+    return new Package($id, $name, $repository, $owner, $owner_key, $description, created);
 };
 
 export async fn find_by_name(immutable uni_string name) -> option::<Package>! {
@@ -42,6 +43,7 @@ export async fn insert_package(immutable Package package) -> bool! {
         db_value.Text(package.name.clone()),
         db_value.Text(package.repository_url.clone()),
         db_value.Text(package.owner_user_id.clone()),
+        db_value.Text(package.owner_key_id.clone()),
         db_value.Text(package.description.clone()),
         db_value.Long(package.created_at)
     ]);
