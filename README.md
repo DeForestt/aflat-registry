@@ -1,114 +1,77 @@
-# aflat-registry
+# AFlat Registry
 
-This project was generated with the AFlat toolchain. Use the commands below to build, run, test, and explore the codebase.
+A proof-of-concept package registry for AFlat. The registry records a Git repository for each package and lets its owner publish immutable version records that associate a package version with a commit and an AFlat version requirement.
 
-## Build & Run
-- `aflat build` - compile sources defined in `aflat.cfg`.
-- `aflat run` - build and execute the resulting binary.
-- `aflat test` - build and run the configured test target.
-- `aflat test --coverage` - report executable production lines covered by tests.
+The server is written in AFlat and stores its data with `aflat_db`. It currently provides open API-key provisioning, package registration and lookup, and authenticated version publishing. Version lookup, dependency resolution, and fetching package contents are not implemented yet.
 
-The database path is read from `AFLAT_DB_PATH` in the process environment or
-`.env`, with the process environment taking precedence. The default is
-`/var/lib/aflat-registry/registry.db`. For local development, set
-`AFLAT_DB_PATH=/tmp/aflat_registry_db.db` in `.env`.
+## Run locally
 
-Tests use and delete `/tmp/aflat_registry_db.db`. Run them with
-`AFLAT_DB_PATH=/tmp/aflat_registry_db.db aflat test`, especially if your
-environment or `.env` sets a different path. Do not run them while a server
-is using that scratch database.
+You need the AFlat toolchain, Git, and the dependencies used by the toolchain. The Git dependencies in `aflat.cfg` are managed by AFlat and are not committed in this repository.
 
-The Fly configuration mounts a 1 GB `registry_data` volume at
-`/var/lib/aflat-registry` and allows the machine to stop when idle. The
-database lives on that volume across restarts. Use a single machine: Fly
-volumes are per-machine and are not replicated. Deploy with
-`fly deploy --ha=false` to avoid creating an additional machine.
+Create a local `.env` file for the scratch database:
 
-## Formatting
+```sh
+printf 'AFLAT_DB_PATH=/tmp/aflat_registry_db.db\n' > .env
+aflat run
+```
 
-Run `afmt --inplace path/to/file.af` to format AFlat source. Enable the
-repository's pre-commit formatting check after cloning with:
+The server listens on port `8080`. `.env` is ignored by Git. A process environment variable takes precedence over `.env`; without either, the database defaults to `/var/lib/aflat-registry/registry.db`.
+
+## Try the API
+
+Provision a key for a user ID that has not already been used:
+
+```sh
+curl -sS http://localhost:8080/api/keys \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":"example-user"}'
+```
+
+Save the returned `key` as `API_KEY`, then register a package:
+
+```sh
+export API_KEY='paste-the-returned-key-here'
+
+curl -i http://localhost:8080/api/packages \
+  -H 'Content-Type: application/json' \
+  -H "x-api-key: $API_KEY" \
+  -d '{"name":"example-package","repositoryUrl":"https://github.com/example/example-package.git","description":"An example package"}'
+```
+
+Publish a version with the same key:
+
+```sh
+curl -i http://localhost:8080/api/packages/example-package/versions \
+  -H 'Content-Type: application/json' \
+  -H "x-api-key: $API_KEY" \
+  -d '{"version":"1.0.0","aflatVersion":"^1.0.0","commit":"your-git-commit"}'
+```
+
+Look up the package without a key:
+
+```sh
+curl -i http://localhost:8080/api/packages/example-package
+```
+
+Keys are shown only when provisioned; the database stores their SHA-256 hashes. Provisioning is open in this proof of concept: a caller supplies a user ID without identity verification. Keep the returned key private.
+
+## Test and format
+
+Tests use and delete `/tmp/aflat_registry_db.db`. Stop any server using that file before running them, and explicitly select the scratch path so an existing environment override cannot point tests at another database:
+
+```sh
+AFLAT_DB_PATH=/tmp/aflat_registry_db.db aflat test
+```
+
+To enable the repository's pre-commit formatting check, install `afmt` and run:
 
 ```sh
 git config --local core.hooksPath .githooks
 ```
 
-The hook checks staged AFlat files and asks you to format and stage them again
-if needed. It requires `afmt` on your PATH.
+## Documentation
 
-Coverage excludes the test tree and dependencies added with `aflat install`; unreached lines are flagged as possibly dead or untested.
-
-## Inspecting Code
-- `aflat docs src/main.af` lists classes, unions, transforms, and functions in this project.
-- `aflat docs String` explores a standard library module.
-- `aflat docs Async` lists the native timer, task-control, wakeup, and asynchronous I/O runtime surface.
-- The complete async/await guide is available at https://github.com/DeForestt/aflat/blob/main/Async.md.
-
-### Creating modules
-Use `aflat module <module name>` to scaffold `src/<module name>/mod.af` and automatically register it under [dependencies]. For single files, run `aflat file <name>`.
-
-### Standard library overview
-AFlat ships a batteries-included standard library under `libraries/std`. The modules below are the most commonly used building blocks:
-
-#### Runtime & strings
-- `std` - Arena allocator, `af_malloc`/`af_free`, `af_memcpy`, `panic`, `sleep`, and other intrinsics (libraries/std/src/std.af).
-- `Async` - Native `task<T>` scheduler support for `async fn`, `await`, `spawn`, `run`, `yield`, `pause`, cancellation, detachment, timers, and async file I/O (libraries/std/head/Async.gs).
-- `std-cmp` - Compatibility shim that swaps in libc memory helpers plus panic/assert when the arena can't be used (libraries/std/src/std-cmp.af).
-- `Memory` - RefCounted base class alongside the generic `Box`/`wrap` helpers for owning values (libraries/std/src/Memory.af).
-- `String` - Assembly-backed string primitive covering allocation, slicing, iteration, comparisons, casing, and conversions (libraries/std/src/String.af).
-- `strings` - Standalone utilities such as `len`, concat, ASCII helpers, and int/float parsing/formatting (libraries/std/src/strings.af).
-- `System` - Thin syscall wrappers for `execve`, `exec`, shell execution, and environment-variable helpers (libraries/std/src/System.af).
-
-#### Numerics & IO
-- `math` - Numeric helpers including `Random`, integer/float exponentiation, square roots, conversions, and absolute values (libraries/std/src/math.af).
-- `io` - Terminal IO functions for reading strings, printing chars/ints/hex, and emitting ANSI-colored output (libraries/std/src/io.af).
-- `files` - File descriptor wrapper with `FileError`/`ReadError`, buffered reads, iterators, synchronous write helpers, and native async read/write tasks (libraries/std/src/files.af).
-- `DateTime` - Epoch-based `DateTime` struct with parsing, getters, formatting, and day-of-week math (libraries/std/src/DateTime.af).
-
-#### Collections
-- `Collections/raw_buffer` - Raw storage for collection implementers. Direct application use is a code smell; it does not enforce element ownership or track live slots (libraries/std/docs/raw_buffer.MD).
-- `Collections/Vector` - Type-parametric `vector` supporting copy/move semantics, iterators, sorting, and optional accessors (libraries/std/src/Collections/Vector.af).
-- `Collections/unordered_map` - Hash-tree-backed associative container with `set`/`get`/`keys` and Option-aware lookups (libraries/std/src/Collections/unordered_map.af).
-- `Collections/Tuple` - Value-type tuples with ownership-safe destruction and `make_tuple` helper (libraries/std/src/Collections/Tuple.af).
-
-#### Data modeling & serialization
-- `JSON` - Tagged union covering JSON primitives, casting helpers, mutation, and pretty printing (libraries/std/src/JSON.af).
-- `JSON/Parse` - Wrapper that routes to `JSON.parse` for turning strings into JSON values (libraries/std/src/JSON/Parse.af).
-- `JSON/Property` - Reserved module for future JSON/property bindings (libraries/std/src/JSON/Property.af).
-
-- `JSON/Property/Fields` - JSON property field decorators (libraries/std/src/JSON/Property/Fields.af).
-
-#### HTTP & networking
-- `HTTP` - HTTP errors, verb enum, request parser, `HTTPMessage`/`HTTPResponse`, and `listen` helper (libraries/std/src/HTTP.af).
-- `HTTP/Endpoint` - Endpoint wrapper/registry plus pluggable NotFound handler (libraries/std/src/HTTP/Endpoint.af).
-- `HTTP/Endpoints` - Sugar classes for registering GET/POST/PUT/DELETE/etc. handlers (libraries/std/src/HTTP/Endpoints.af).
-- `HTTP/Server` - Middleware-aware server that dispatches endpoints, supports wildcards, and formats error responses (libraries/std/src/HTTP/Server.af).
-- `HTTP/Middleware` - Before/after middleware registration helper applied per request (libraries/std/src/HTTP/Middleware.af).
-- `request.c` - C shim exposing `request`, `_aflat_server_spinUp`, and `serve` socket utilities (libraries/std/src/request.c).
-
-#### Utility types & error handling
-- `Utils/Option` - Ref-counted Option class with `resolve`, `match`, and defaulting helpers (libraries/std/src/Utils/Option.af).
-- `Utils/option` - Lightweight union mirroring Rust's Option with `Some`/`None` constructors (libraries/std/src/Utils/option.af).
-- `Utils/Result` - Class-based result value for bridging APIs that expect dynamic success/error payloads (libraries/std/src/Utils/Result.af).
-- `Utils/result` - Rust-style `result<T>` union with ergonomic constructors and unwrap helpers (libraries/std/src/Utils/result.af).
-- `Utils/Error` - Base `Error` class with type metadata, render hooks, and pattern matching (libraries/std/src/Utils/Error.af).
-- `Utils/Error/Render` - Decorator that lets errors plug in a render callback (libraries/std/src/Utils/Error/Render.af).
-
-#### Utility infrastructure & patterns
-- `Utils/Functions` - Capturing function wrapper that invokes stored callbacks with optional captures (libraries/std/src/Utils/Functions.af).
-- `Utils/Defer` - RAII helper that runs a `Function` when the object leaves scope unless dismissed (libraries/std/src/Utils/Defer.af).
-- `Utils/Map` - Tree-backed map with hashing, normalization, and Option-returning lookups (libraries/std/src/Utils/Map.af).
-- `Utils/Object` - Dynamic object base with type tagging, validation hooks, and match support (libraries/std/src/Utils/Object.af).
-- `Utils/Properties` - Property decorators (`computed`, `readonly`, `lazy`, `observable`, `clamped`, `with`) plus supporting classes (libraries/std/src/Utils/Properties.af).
-- `Utils/Observable` - Observer list that notifies subscribers when events fire (libraries/std/src/Utils/Observable.af).
-
-#### Tooling & frameworks
-- `ATest` - BDD-style testing DSL with fixtures, describe contexts, hooks, and reporting helpers (libraries/std/src/ATest.af).
-- `concurrency` - Legacy/process-oriented concurrency abstractions (`Process`, `MProcess`), message pipes, and `AsyncResult` handles; native `async fn` uses the separate task runtime (libraries/std/src/concurrency.af).
-- `CLArgs` - Command-line parser with long/short flags, typed values, validation, and help text (libraries/std/src/CLArgs.af).
-- `Web/Content` - File-backed templating utility that applies bindings before rendering (libraries/std/src/Web/Content.af).
-- `Web/Content/Bind` - Binding helper that registers template placeholders and preprocessors (libraries/std/src/Web/Content/Bind.af).
-
-## Refreshing This README
-Run `aflat readme [path] [name]` to regenerate these instructions for any folder.
+- [API reference](docs/api.md): requests, responses, authentication, and validation.
+- [Architecture and data model](docs/architecture.md): modules, tables, indexes, and write behavior.
+- [Configuration and deployment](docs/operations.md): database paths, local testing, and Fly.io storage.
 
