@@ -1,0 +1,135 @@
+.needs <std>
+.needs <asm>
+
+import HTTPMessage, HTTPResponse from "HTTP";
+import uni_string from "uni_string";
+import JSON from "JSON";
+import JsonSerializable from "JSON/Property";
+import json_field, TypedJsonProperty from "JSON/Property/Fields";
+import {parse} from "JSON/Parse" under parser;
+import {len} from "strings" under strings;
+import Error from "Utils/Error";
+import ErrorResponse from "./ErrorResponse";
+import {error_response} from "../Auth" under auth;
+import {find_by_name} from "../Data/Repositories/Package" under packages;
+import {exists, insert} from "../Data/Repositories/PackageVersion" under versions;
+import {uuid_v4} from "Crypto" under crypto;
+
+class PublishRequest signs JsonSerializable {
+    @json_field
+    adr version = "";
+    @json_field
+    adr commit = "";
+
+    fn init(const JSON obj) -> Self! {
+        const let __loaded = (my.loadFromJSON(obj))!;
+        if strings.len(my.version.get()) == 0 return new Error("Missing version in body");
+        if strings.len(my.commit.get()) == 0 return new Error("Missing commit in body");
+        return my;
+    };
+};
+
+class PublishResponse signs JsonSerializable {
+    @json_field
+    adr id = "";
+    @json_field
+    adr package = "";
+    @json_field
+    adr version = "";
+    @json_field
+    adr commit = "";
+
+    fn init() -> Self { return my; };
+};
+
+// Published versions are exact, canonical major.minor.patch values.
+private fn valid_version(immutable uni_string value) -> bool {
+    const let max = `18446744073709551615`;
+    mutable int components = 0;
+    mutable int start = 0;
+    for mutable int i = 0; i <= value.len(); i = i + 1 {
+        if (i == value.len()) | (value.at(i) == '.') {
+            const int length = i - start;
+            if (length == 0) | (length > 20) return false;
+            if (length > 1) & (value.at(start) == '0') return false;
+            if length == 20 {
+                for mutable int j = 0; j < 20; j = j + 1 {
+                    if value.at(start + j) > max.at(j) return false;
+                    if value.at(start + j) < max.at(j) break;
+                };
+            };
+            components = components + 1;
+            start = i + 1;
+        } else {
+            const char c = value.at(i);
+            if (c < '0') | (c > '9') return false;
+        };
+    };
+    return components == 3;
+};
+
+// The caller serializes publication across the duplicate check and insert.
+export async fn publish(HTTPMessage msg, uni_string name) -> HTTPResponse {
+    match auth.error_response(msg) {
+        Some(&&response) => return $response,
+        None => {}
+    };
+    const let key = `auth.keyId`;
+    const let key_id = match msg.metadata.get(key) {
+        Some(value) => resolve value.clone(),
+        None => return new ErrorResponse("Missing authenticated key").toResponse("500", "Internal Server Error")
+    };
+    const let found = match (await packages.find_by_name(name)) {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to retrieve package").toResponse("500", "Internal Server Error")
+    };
+    const let package = match found {
+        Some(&&value) => resolve $value,
+        None => return new ErrorResponse("Package not found").toResponse("404", "Not Found")
+    };
+    if !(package.owner_key_id == key_id) {
+        return new ErrorResponse("API key does not own package").toResponse("403", "Forbidden");
+    };
+    const let parsed = match parser.parse(msg.body) {
+        Ok(&&value) => resolve $value,
+        Err(e) => {
+            const let message = e.render();
+            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
+        }
+    };
+    const let request = match new PublishRequest(parsed) {
+        Ok(&&value) => resolve $value,
+        Err(e) => {
+            const let message = e.render();
+            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
+        }
+    };
+    const let version = new uni_string(request.version.get());
+    const let commit = new uni_string(request.commit.get());
+    if !valid_version(version) return new ErrorResponse("Version must be an exact major.minor.patch with u64 components").toResponse("400", "Bad Request");
+    const let exists = match (await versions.exists(package.id, version)) {
+        Ok(value) => resolve value,
+        Err(_) => return new ErrorResponse("Failed to check version").toResponse("500", "Internal Server Error")
+    };
+    if exists return new ErrorResponse("Version already exists").toResponse("409", "Conflict");
+    const let id = match crypto.uuid_v4() {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to create version ID").toResponse("500", "Internal Server Error")
+    };
+    long[2] now;
+    if sys_clock_gettime(0, now) < 0 return new ErrorResponse("Failed to get time").toResponse("500", "Internal Server Error");
+    const i64 published_at = now[0] * #1000 + now[1] / #1000000;
+    if (await versions.insert(id, package.id, version, commit, published_at, key_id)).isErr() {
+        return new ErrorResponse("Failed to publish version").toResponse("500", "Internal Server Error");
+    };
+    const let body = new PublishResponse();
+    body.id = id.cstr();
+    body.package = name.cstr();
+    body.version = version.cstr();
+    body.commit = commit.cstr();
+    const let json_body = body.serialize();
+    const let text = json_body.stringify();
+    const let response = new HTTPResponse(text.cstr(), "201", "Created");
+    response.addHeader("Content-Type", "application/json");
+    return response;
+};
