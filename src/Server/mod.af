@@ -19,13 +19,13 @@ class Server signs server.Server {
         return logger.hooks();
     };
 
-    fn index() : GET("/", [logger.DYNAMIC()]) {
+    async fn index() : GET("/", [logger.DYNAMIC()]) {
         let resp = new HTTPResponse("Hello World", "200", "OK");
         resp.addHeader("Content-Type", "text/html");
         return res.accept($resp);
     };
 
-    fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
+    async fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
         let body = new uni_string(msg.body.cstr());
         let response = keys.mint(body);
         return res.accept($response);
