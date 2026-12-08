@@ -8,6 +8,16 @@ This project was generated with the AFlat toolchain. Use the commands below to b
 - `aflat test` - build and run the configured test target.
 - `aflat test --coverage` - report executable production lines covered by tests.
 
+The database path is read from `AFLAT_DB_PATH` in the process environment or
+`.env`, with the process environment taking precedence. The default is
+`/var/lib/aflat-registry/registry.db`. For local development, set
+`AFLAT_DB_PATH=/tmp/aflat_registry_db.db` in `.env`.
+
+Tests use and delete `/tmp/aflat_registry_db.db`. Run them with
+`AFLAT_DB_PATH=/tmp/aflat_registry_db.db aflat test`, especially if your
+environment or `.env` sets a different path. Do not run them while a server
+is using that scratch database.
+
 ## Formatting
 
 Run `afmt --inplace path/to/file.af` to format AFlat source. Enable the

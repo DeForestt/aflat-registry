@@ -4,5 +4,8 @@
 /src/flat_log/
 /flat_log.aflat.cfg
 /src/aflat_db/
+/src/dotenv/
 /aflat_db.aflat.cfg
+/dotenv.aflat.cfg
 /DATA_MODEL.md
+/.env
