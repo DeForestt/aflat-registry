@@ -7,6 +7,15 @@ import {parse} from "JSON/Parse" under json;
 import {close_db} from "../Data" under connection;
 import {removeFile} from "files" under files;
 import uni_string from "uni_string";
+import HTTPResponse from "HTTP";
+
+private fn error_message(HTTPResponse response) -> uni_string! {
+    const let body = response.getBody();
+    const let parsed = json.parse(body)!;
+    const let field = parsed.get("error").expect("Expected error field");
+    const let message = field.asString()!;
+    return new uni_string(message);
+};
 
 export fn register() -> void {
     test.describe("Key minting HTTP handler", fn () {
@@ -15,24 +24,27 @@ export fn register() -> void {
             const let missing = new uni_string("{}");
             const let wrong_type = new uni_string("{\"userId\":42}");
             const let empty = new uni_string("{\"userId\":\"\"}");
-            const let a = handler.mint(malformed);
-            const let b = handler.mint(missing);
-            const let c = handler.mint(wrong_type);
-            const let d = handler.mint(empty);
+            const let a = run handler.mint(malformed);
+            const let b = run handler.mint(missing);
+            const let c = run handler.mint(wrong_type);
+            const let d = run handler.mint(empty);
             test.assertTrue(a.getStatusCode() == "400");
             test.assertTrue(b.getStatusCode() == "400");
             test.assertTrue(c.getStatusCode() == "400");
             test.assertTrue(d.getStatusCode() == "400");
             const let parse_error = json.parse(malformed.cstr());
             const let parse_message = parse_error.unwrapErr().render();
-            test.assertTrue(a.getBody() == parse_message);
-            test.assertTrue(b.getBody() == "Error: Missing userId in body");
-            test.assertTrue(d.getBody() == "Error: Missing userId in body");
+            const let expected_message = new uni_string(parse_message.cstr());
+            test.assertTrue(a.getHeader("Content-Type").isSome());
+            test.assertTrue(error_message(a).expect("Invalid error JSON") == expected_message);
+            test.assertTrue(error_message(b).expect("Invalid error JSON") == `Error: Missing userId in body`);
+            test.assertTrue(error_message(c).expect("Invalid error JSON") == `Error: JsonSerializable: field 'userId' has the wrong JSON type`);
+            test.assertTrue(error_message(d).expect("Invalid error JSON") == `Error: Missing userId in body`);
         });
 
         test.it("returns a JSON key and handles duplicate provisioning", fn () {
             const let body = new uni_string("{\"userId\":\"server-key-test\"}");
-            const let response = handler.mint(body);
+            const let response = run handler.mint(body);
             test.assertTrue(response.getStatusCode() == "200");
             test.assertTrue(response.getHeader("Content-Type").isSome());
             const let text = response.getBody();
@@ -42,8 +54,10 @@ export fn register() -> void {
             const let key_string = new uni_string(key);
             test.assertTrue(key_string.len() > 0);
 
-            const let duplicate = handler.mint(body);
+            const let duplicate = run handler.mint(body);
             test.assertTrue(duplicate.getStatusCode() == "500");
+            test.assertTrue(duplicate.getHeader("Content-Type").isSome());
+            test.assertTrue(error_message(duplicate).expect("Invalid error JSON") == `Failed to provision key`);
             connection.close_db();
             test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
         });

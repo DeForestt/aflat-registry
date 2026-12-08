@@ -9,6 +9,7 @@ import json_field, TypedJsonProperty from "JSON/Property/Fields";
 import {mint_key} from "../Auth/Keys" under auth;
 import Error from "Utils/Error";
 import {len} from "strings" under strings;
+import ErrorResponse from "./ErrorResponse";
 
 class MintKeyResponse signs JsonSerializable {
     @json_field
@@ -36,19 +37,31 @@ class MintKeyRequest signs JsonSerializable {
     };
 };
 
+private fn error_response(const adr message, const adr status, const adr status_text) -> HTTPResponse {
+    const let error = new ErrorResponse(message);
+    return error.toResponse(status, status_text);
+};
+
+
 export async fn mint(uni_string body) -> HTTPResponse {
     let req_body = match json.parse(body.cstr()) {
         Ok(val) => resolve match new MintKeyRequest(val) {
             Ok(v) => resolve v,
-            Err(e) => return new HTTPResponse(e.render().cstr(), "400", "Bad Request")
+            Err(e) => {
+                const let message = e.render();
+                return error_response(message.cstr(), "400", "Bad Request");
+            }
         },
-        Err(e) => return new HTTPResponse(e.render().cstr(), "400", "Bad Request")
+        Err(e) => {
+            const let message = e.render();
+            return error_response(message.cstr(), "400", "Bad Request");
+        }
     };
 
 
     let key = match (await auth.mint_key(new uni_string(req_body.userId))) {
         Ok(&&k) => resolve $k,
-        Err(_) => return new HTTPResponse("Failed to provision key", "500", "Internal Server Error")
+        Err(_) => return error_response("Failed to provision key", "500", "Internal Server Error")
     };
 
     let response_body = new MintKeyResponse();
