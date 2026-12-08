@@ -7,15 +7,15 @@ import uni_string from "uni_string";
 import {Text, Long} from "../../aflat_db/Schemas/Types" under db_type;
 import {get_db} from "../mod.af" under connection;
 
-export fn id_index() -> local uni_string {
-    return uni_string("packages_by_id");
+export fn id_index() -> uni_string {
+    return new uni_string("packages_by_id");
 };
 
-export fn name_index() -> local uni_string {
-    return uni_string("packages_by_name");
+export fn name_index() -> uni_string {
+    return new uni_string("packages_by_name");
 };
 
-export async fn table() -> Table! {
+export async fn package_table() -> Table! {
     const let db = await connection.get_db();
     match (await db.table(`packages`)) {
         Ok(&&table) => return table,
@@ -32,9 +32,9 @@ export async fn table() -> Table! {
     ];
     const let schema = new TableSchema(`packages`, $columns, []);
     const let __table = (await db.createTable($schema))!;
-    const let id_schema = new IndexSchema(id_index().clone(), 0, true);
+    const let id_schema = new IndexSchema(id_index(), 0, true);
     const let __id_index = (await db.createIndex(`packages`, $id_schema))!;
-    const let name_schema = new IndexSchema(name_index().clone(), 1, true);
+    const let name_schema = new IndexSchema(name_index(), 1, true);
     const let __name_index = (await db.createIndex(`packages`, $name_schema))!;
     return await db.table(`packages`);
 };

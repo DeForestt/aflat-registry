@@ -1,0 +1,51 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertTrue} from "ATest" under test;
+import Package from "../Models/Package";
+import uni_string from "uni_string";
+import {find_by_name, insert_package} from "../Data/Repositories/Package" under packages;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+import {get_package} from "../Server/Package" under route;
+import {parse} from "JSON/Parse" under json;
+
+export fn register() -> void {
+    test.describe("Package repository", fn () {
+        test.it("stores and retrieves packages by name", fn () {
+            const let name = `package-repo-test`;
+            const let absent = (run packages.find_by_name(name)).expect("Package lookup failed");
+            const let not_found = run route.get_package(name);
+            test.assertTrue(not_found.getStatusCode() == "404");
+            match absent {
+                None => {},
+                Some(_) => test.assertTrue(false)
+            };
+            const let package = new Package(`package-id`, name.clone(), new uni_string("https://example.com/repo.git"), `owner-id`, `description`, #1234);
+            test.assertTrue((run packages.insert_package(package)).isOk());
+            const let found = (run packages.find_by_name(name)).expect("Package lookup failed");
+            match found {
+                Some(item) => {
+                    test.assertTrue(item.id == `package-id`);
+                    test.assertTrue(item.name == name);
+                    test.assertTrue(item.repository_url == "https://example.com/repo.git");
+                    test.assertTrue(item.owner_user_id == `owner-id`);
+                    test.assertTrue(item.description == `description`);
+                    test.assertTrue(item.created_at == #1234);
+                },
+                None => test.assertTrue(false)
+            };
+            const let response = run route.get_package(name);
+            test.assertTrue(response.getStatusCode() == "200");
+            test.assertTrue(response.getHeader("Content-Type").isSome());
+            const let body = response.getBody();
+            const let parsed = json.parse(body).expect("Invalid package JSON");
+            const let name_field = parsed.get("name").expect("Missing package name");
+            const let response_name = new uni_string(name_field.asString().expect("Invalid package name"));
+            test.assertTrue(response_name == name);
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+    });
+    return;
+};

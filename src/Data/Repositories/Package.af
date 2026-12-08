@@ -1,0 +1,51 @@
+.needs <std>
+
+import Package from "../../Models/Package";
+import Row from "../../aflat_db/Row";
+import uni_string from "uni_string";
+import {Text, Long} from "../../aflat_db/DBValue" under db_value;
+import {package_table} from "../Schema/Package" under schema;
+import option from "Utils/option";
+import {Some, None} from "Utils/option" under opt;
+
+private fn from_row(Row row) -> Package! {
+    const let id = row.getByName(`id`)!.asText()!;
+    const let name = row.getByName(`name`)!.asText()!;
+    const let repository = row.getByName(`repository_url`)!.asText()!;
+    const let owner = row.getByName(`owner_user_id`)!.asText()!;
+    const let description = row.getByName(`description`)!.asText()!;
+    const i64 created = row.getByName(`created_at`)!.asLong()!;
+    return new Package($id, $name, $repository, $owner, $description, created);
+};
+
+export async fn find_by_name(immutable uni_string name) -> option::<Package>! {
+    const let table = (await schema.package_table())!;
+    const let scan = table.scan();
+    while true {
+        const let record = match (await scan.next()) {
+            Some(&&item) => resolve $item,
+            None => return opt.None::<Package>()
+        };
+
+        const let stored = record.row.getByName(`name`)!.asText()!;
+        if stored == name {
+            const let package = from_row(record.row)!;
+            return opt.Some($package);
+        };
+    };
+};
+
+// Callers must serialize duplicate checks and inserts.
+export async fn insert_package(immutable Package package) -> bool! {
+    const let row = new Row([
+        db_value.Text(package.id.clone()),
+        db_value.Text(package.name.clone()),
+        db_value.Text(package.repository_url.clone()),
+        db_value.Text(package.owner_user_id.clone()),
+        db_value.Text(package.description.clone()),
+        db_value.Long(package.created_at)
+    ]);
+    const let table = (await schema.package_table())!;
+    const let __id = (await table.insert(row))!;
+    return true;
+};

@@ -1,0 +1,48 @@
+.needs <std>
+
+import HTTPResponse from "HTTP";
+import uni_string from "uni_string";
+import JsonSerializable from "JSON/Property";
+import json_field, TypedJsonProperty from "JSON/Property/Fields";
+import ErrorResponse from "./ErrorResponse";
+import {find_by_name} from "../Data/Repositories/Package" under packages;
+
+class PackageResponse signs JsonSerializable {
+    @json_field
+    adr id = "";
+    @json_field
+    adr name = "";
+    @json_field
+    adr repositoryUrl = "";
+    @json_field
+    adr ownerUserId = "";
+    @json_field
+    adr description = "";
+
+    fn init() -> Self {
+        return my;
+    };
+};
+
+export async fn get_package(immutable uni_string name) -> HTTPResponse {
+    let result = await packages.find_by_name(name);
+    match result {
+        Ok(lookup) => match lookup {
+            Some(package) => {
+                const let body = new PackageResponse();
+                body.id = package.id.cstr();
+                body.name = package.name.cstr();
+                body.repositoryUrl = package.repository_url.cstr();
+                body.ownerUserId = package.owner_user_id.cstr();
+                body.description = package.description.cstr();
+                const let json_body = body.serialize();
+                const let text = json_body.stringify();
+                const let response = new HTTPResponse(text.cstr(), "200", "OK");
+                response.addHeader("Content-Type", "application/json");
+                return response;
+            },
+            None => return new ErrorResponse("Package not found").toResponse("404", "Not Found")
+        },
+        Err(_) => return new ErrorResponse("Failed to retrieve package").toResponse("500", "Internal Server Error")
+    };
+};

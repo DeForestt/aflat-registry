@@ -12,6 +12,8 @@ import HTTPMessage from "HTTP";
 import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
 import {hooks} from "../Auth" under auth;
+import {get_package} from "./Package" under package_route;
+import ErrorResponse from "./ErrorResponse";
 
 
 class Server signs server.Server {
@@ -33,6 +35,17 @@ class Server signs server.Server {
     async fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
         let body = new uni_string(msg.body.cstr());
         let response = await keys.mint(body);
+        return res.accept($response);
+    };
+
+    async fn get_package(HTTPMessage msg, uni_string name) -> HTTPResponse! : GET("/api/packages/:*", [logger.DYNAMIC()]) {
+        const let prefix = `/api/packages`;
+        if msg.endpoint.len() <= prefix.len() {
+            let error = new ErrorResponse("Package name is required");
+            let response = error.toResponse("400", "Bad Request");
+            return res.accept($response);
+        };
+        let response = await package_route.get_package(name);
         return res.accept($response);
     };
 
