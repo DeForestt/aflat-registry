@@ -16,6 +16,7 @@ import {get_package, create_package} from "./Package" under package_route;
 import {publish, list_versions} from "./Version" under version_route;
 import ErrorResponse from "./ErrorResponse";
 import AsyncLock from "concurrency";
+import {openFile} from "files" under fs;
 
 
 class Server signs server.Server {
@@ -33,6 +34,24 @@ class Server signs server.Server {
         let resp = new HTTPResponse("Hello World\n", "200", "OK");
         resp.addHeader("Content-Type", "text/html");
         return res.accept($resp);
+    };
+
+    async fn docs() : GET("/docs", [logger.DYNAMIC()]) {
+        let file = match fs.openFile("public/docs.html") {
+            Ok(&&value) => resolve $value,
+            Err(_) => return res.accept(new ErrorResponse("Documentation unavailable").toResponse("500", "Internal Server Error"))
+        };
+        let content = file.readToEnd();
+        file.close();
+        delete file;
+        match content {
+            Ok(text) => {
+                let response = new HTTPResponse(text.cstr(), "200", "OK");
+                response.addHeader("Content-Type", "text/html; charset=utf-8");
+                return res.accept($response);
+            },
+            Err(_) => return res.accept(new ErrorResponse("Documentation unavailable").toResponse("500", "Internal Server Error"))
+        };
     };
 
     async fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {

@@ -2,6 +2,8 @@
 
 The local server listens on `http://localhost:8080`. Request bodies are JSON; field names use camelCase. Successful API responses and application errors use JSON. Key provisioning and package lookup are public; package registration and version publishing require an `x-api-key` header.
 
+The registry also serves a public browser-readable reference at `GET /docs`.
+
 The following examples use `http://localhost:8080` as the base URL. Response IDs and keys are examples; save your own provisioned key and use the name of a package it created.
 
 ## Provision an API key
@@ -76,7 +78,23 @@ A successful publication returns `201 Created`:
 {"id":"version-uuid","package":"example-package","version":"1.0.0","aflatVersion":"^1.0.0","commit":"your-git-commit"}
 ```
 
-A missing package returns `404`, a key other than the creating key returns `403`, invalid fields return `400`, and an existing package/version pair returns `409`. Published versions cannot currently be listed, retrieved, updated, or deleted through the API.
+A missing package returns `404`, a key other than the creating key returns `403`, invalid fields return `400`, and an existing package/version pair returns `409`.
+
+## List package versions
+
+`GET /api/packages/:name/versions` — public
+
+```sh
+curl -i http://localhost:8080/api/packages/example-package/versions
+```
+
+Returns `200 OK` and an array of published versions, their commits, and AFlat requirements. A package without versions returns `[]`; an unknown package returns `404`.
+
+```json
+[{"version":"1.0.0","aflatVersion":"^1.0.0","commit":"your-git-commit"}]
+```
+
+The order is unspecified. Retrieving an individual version, resolving requirements, and updating or deleting versions are not currently supported.
 
 ## Authentication and errors
 

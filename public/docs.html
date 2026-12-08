@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AFlat Registry API</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+    body { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1, h2, h3 { line-height: 1.2; }
+    h2 { margin-top: 2.5rem; }
+    code, pre { font-family: ui-monospace, monospace; }
+    code { overflow-wrap: anywhere; }
+    pre { padding: 1rem; overflow-x: auto; background: light-dark(#f2f4f7, #22262d); border-radius: .4rem; }
+    pre code { overflow-wrap: normal; }
+    .tag { font-size: .75rem; font-weight: bold; padding: .2rem .4rem; border-radius: .25rem; background: light-dark(#e2e8f0, #303a47); }
+    .note { border-left: .25rem solid #cc8b25; padding-left: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AFlat Registry API</h1>
+    <p>Register packages and publish version-to-commit records for AFlat projects.</p>
+    <p class="note">This registry is a proof of concept. Key provisioning is open and does not verify user identity.</p>
+  </header>
+  <main>
+    <h2>Authentication</h2>
+    <p>Provision a key, then send it as an <code>x-api-key</code> header when registering a package or publishing a version. Keep the key private; it is returned at provisioning and its hash is stored by the server.</p>
+    <h2>Endpoints</h2>
+    <p>Set <code>BASE</code> to your registry URL, for example <code>http://localhost:8080</code>, before running the examples.</p>
+    <section>
+      <h3><span class="tag">POST</span> <code>/api/keys</code></h3>
+      <p>Provision one API key for a user. This endpoint is public. <code>userId</code> must be a nonempty string.</p>
+      <pre><code>curl -X POST "$BASE/api/keys" \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":"example-user"}'</code></pre>
+      <p>Returns <code>200</code> with <code>{"key":"..."}</code>. A duplicate user currently returns <code>500</code>.</p>
+    </section>
+    <section>
+      <h3><span class="tag">POST</span> <code>/api/packages</code></h3>
+      <p>Register a package. Requires a key. <code>name</code> and <code>repositoryUrl</code> are required nonempty strings; <code>name</code> cannot contain a slash. <code>description</code> is optional.</p>
+      <pre><code>curl -X POST "$BASE/api/packages" \
+  -H 'Content-Type: application/json' \
+  -H "x-api-key: $API_KEY" \
+  -d '{"name":"example-package","repositoryUrl":"https://github.com/example/repo.git","description":"Example"}'</code></pre>
+      <p>Returns <code>201</code> with the package ID, name, repository URL, owner user ID, and description. A duplicate name returns <code>409</code>.</p>
+    </section>
+    <section>
+      <h3><span class="tag">GET</span> <code>/api/packages/:name</code></h3>
+      <p>Look up a package without authentication. Returns <code>200</code> with the package details or <code>404</code> if it does not exist.</p>
+      <pre><code>curl "$BASE/api/packages/example-package"</code></pre>
+    </section>
+    <section>
+      <h3><span class="tag">POST</span> <code>/api/packages/:name/versions</code></h3>
+      <p>Publish a version with the key that created the package. All fields are required.</p>
+      <pre><code>curl -X POST "$BASE/api/packages/example-package/versions" \
+  -H 'Content-Type: application/json' \
+  -H "x-api-key: $API_KEY" \
+  -d '{"version":"1.0.0","aflatVersion":"^1.0.0","commit":"your-git-commit"}'</code></pre>
+      <p><code>version</code> is an exact <code>major.minor.patch</code>; <code>aflatVersion</code> accepts the same format with an optional <code>^</code> or <code>~</code>. Components are unsigned 64-bit numbers without leading zeroes. The server stores the commit and requirement without checking Git or resolving compatibility.</p>
+      <p>Returns <code>201</code> with the version record. A different key returns <code>403</code>, a missing package <code>404</code>, and a duplicate version <code>409</code>.</p>
+    </section>
+    <section>
+      <h3><span class="tag">GET</span> <code>/api/packages/:name/versions</code></h3>
+      <p>List versions, commits, and AFlat requirements for a package. This endpoint is public.</p>
+      <pre><code>curl "$BASE/api/packages/example-package/versions"</code></pre>
+      <p>Returns <code>200</code> and an array, or an empty array if there are no versions. An unknown package returns <code>404</code>. Order is unspecified.</p>
+    </section>
+    <h2>Errors</h2>
+    <p>Application errors are JSON, for example <code>{"error":"Package name already exists"}</code>. Invalid requests return <code>400</code>; missing or invalid keys return <code>401</code>, revoked keys return <code>403</code>, and internal failures return <code>500</code>.</p>
+  </main>
+</body>
+</html>

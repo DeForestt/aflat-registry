@@ -2,7 +2,7 @@
 
 A proof-of-concept package registry for AFlat. The registry records a Git repository for each package and lets its owner publish immutable version records that associate a package version with a commit and an AFlat version requirement.
 
-The server is written in AFlat and stores its data with `aflat_db`. It currently provides open API-key provisioning, package registration and lookup, and authenticated version publishing. Version lookup, dependency resolution, and fetching package contents are not implemented yet.
+The server is written in AFlat and stores its data with `aflat_db`. It currently provides open API-key provisioning, package registration and lookup, version listing, and authenticated version publishing. Dependency resolution and fetching package contents are not implemented yet.
 
 ## Run locally
 
@@ -16,6 +16,8 @@ aflat run
 ```
 
 The server listens on port `8080`. `.env` is ignored by Git. A process environment variable takes precedence over `.env`; without either, the database defaults to `/var/lib/aflat-registry/registry.db`.
+
+Open [localhost:8080/docs](http://localhost:8080/docs) for the API reference served by the registry.
 
 ## Try the API
 
@@ -51,6 +53,12 @@ Look up the package without a key:
 
 ```sh
 curl -i http://localhost:8080/api/packages/example-package
+```
+
+List its published versions and commits:
+
+```sh
+curl -i http://localhost:8080/api/packages/example-package/versions
 ```
 
 Keys are shown only when provisioned; the database stores their SHA-256 hashes. Provisioning is open in this proof of concept: a caller supplies a user ID without identity verification. Keep the returned key private.
