@@ -14,9 +14,24 @@ import vector from "Collections/Vector";
 import {before} from "../Auth" under auth;
 import {mint_key} from "../Auth/Keys" under keys;
 import {find_by_user_id} from "../Data/Repositories/ApiKey" under key_repo;
+import {exists, insert} from "../Data/Repositories/PackageVersion" under versions;
 
 export fn register() -> void {
     test.describe("Package repository", fn () {
+        test.it("stores package versions independently by package", fn () {
+            const let id = `version-id`;
+            const let package_id = `package-id`;
+            const let version = `1.2.3`;
+            const let commit = `abc123`;
+            const let key_id = `owner-key-id`;
+            test.assertTrue(!(run versions.exists(package_id, version)).expect("Version lookup failed"));
+            test.assertTrue((run versions.insert(id, package_id, version, commit, #1234, key_id)).isOk());
+            test.assertTrue((run versions.exists(package_id, version)).expect("Version lookup failed"));
+            test.assertTrue(!(run versions.exists(`other-package`, version)).expect("Version lookup failed"));
+            test.assertTrue(!(run versions.exists(package_id, `1.2.4`)).expect("Version lookup failed"));
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
         test.it("stores and retrieves packages by name", fn () {
             const let name = `package-repo-test`;
             const let absent = (run packages.find_by_name(name)).expect("Package lookup failed");
