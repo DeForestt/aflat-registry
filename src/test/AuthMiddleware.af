@@ -1,0 +1,67 @@
+.needs <std>
+.needs <test>
+
+import {describe, it, assertTrue} from "ATest" under test;
+import HTTPMessage from "HTTP";
+import uni_string from "uni_string";
+import vector from "Collections/Vector";
+import {before, error_response, hooks} from "../Auth" under auth;
+import {mint_key} from "../Auth/Keys" under keys;
+import {close_db} from "../Data" under connection;
+import {removeFile} from "files" under files;
+import ApiKey from "../Models/ApiKey";
+import {create_key} from "../Data/Repositories/ApiKey" under repository;
+import {sha_256} from "Crypto" under crypto;
+
+export fn register() -> void {
+    test.describe("API key middleware", fn () {
+        test.it("leaves public requests alone and fails closed without a verdict", fn () {
+            const let hooks = auth.hooks();
+            test.assertTrue(hooks.get("beforeMetaAsync").isSome());
+            const let raw = `GET / HTTP/1.1\r\n\r\n`;
+            const let message = new HTTPMessage(raw, true);
+            const vector::<uni_string> tags = [];
+            run auth.before(NULL, message, tags);
+            const let status_key = new uni_string("auth.status");
+            test.assertTrue(message.metadata.get(status_key).isNone());
+            test.assertTrue(auth.error_response(message).isSome());
+        });
+
+        test.it("rejects missing and invalid keys and accepts a minted key", fn () {
+            const vector::<uni_string> tags = [`AUTH`];
+            const let missing_raw = `POST /publish HTTP/1.1\r\n\r\n`;
+            const let missing = new HTTPMessage(missing_raw, true);
+            run auth.before(NULL, missing, tags);
+            const let missing_response = auth.error_response(missing).expect("Missing key must fail");
+            test.assertTrue(missing_response.getStatusCode() == "401");
+
+            const let invalid_raw = `POST /publish HTTP/1.1\r\nx-api-key: invalid\r\n\r\n`;
+            const let invalid = new HTTPMessage(invalid_raw, true);
+            run auth.before(NULL, invalid, tags);
+            const let invalid_response = auth.error_response(invalid).expect("Invalid key must fail");
+            test.assertTrue(invalid_response.getStatusCode() == "401");
+
+            const let secret = (run keys.mint_key(`middleware-test-user`)).expect("Key creation failed");
+            const let valid_raw = `POST /publish HTTP/1.1\r\nx-api-key: {secret}\r\n\r\n`;
+            const let valid = new HTTPMessage(valid_raw, true);
+            run auth.before(NULL, valid, tags);
+            test.assertTrue(auth.error_response(valid).isNone());
+            const let user_key = new uni_string("auth.userId");
+            const let user = valid.metadata.get(user_key).expect("Missing authenticated user ID");
+            test.assertTrue(user == `middleware-test-user`);
+
+            const let revoked_secret = `revoked-test-secret`;
+            const local let revoked_hash = crypto.sha_256(revoked_secret);
+            const let revoked_key = new ApiKey(`revoked-key`, `revoked-user`, revoked_hash.clone(), #1, #1);
+            test.assertTrue((run repository.create_key(revoked_key)).isOk());
+            const let revoked_raw = `POST /publish HTTP/1.1\r\nx-api-key: {revoked_secret}\r\n\r\n`;
+            const let revoked = new HTTPMessage(revoked_raw, true);
+            run auth.before(NULL, revoked, tags);
+            const let revoked_response = auth.error_response(revoked).expect("Revoked key must fail");
+            test.assertTrue(revoked_response.getStatusCode() == "403");
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+    });
+    return;
+};

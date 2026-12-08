@@ -11,12 +11,17 @@ import {accept, reject} from "Utils/result" under res;
 import HTTPMessage from "HTTP";
 import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
+import {hooks} from "../Auth" under auth;
 
 
 class Server signs server.Server {
 
     fn logRequest() -> unordered_map::<adr, adr> : Middleware {
         return logger.hooks();
+    };
+
+    fn apiKeyGate() -> unordered_map::<adr, adr> : Middleware {
+        return auth.hooks();
     };
 
     async fn index() : GET("/", [logger.DYNAMIC()]) {

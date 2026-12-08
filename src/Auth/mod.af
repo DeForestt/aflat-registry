@@ -1,0 +1,90 @@
+.needs <std>
+
+import Server from "HTTP/Server";
+import HTTPMessage, HTTPResponse from "HTTP";
+import uni_string from "uni_string";
+import vector from "Collections/Vector";
+import unordered_map from "Collections/unordered_map";
+import option from "Utils/option";
+import {Some, None} from "Utils/option" under opt;
+import {sha_256} from "Crypto" under crypto;
+import {find_by_hash} from "../Data/Repositories/ApiKey" under db;
+import ErrorResponse from "../Server/ErrorResponse";
+
+private fn stamp(HTTPMessage message, const adr name, const adr value) -> void {
+    const let key = new uni_string(name);
+    const let text = new uni_string(value);
+    message.metadata.set(key, $text);
+    return;
+};
+
+private fn reject_request(HTTPMessage message, const adr status, const adr status_text, const adr reason) -> void {
+    stamp(message, "auth.status", status);
+    stamp(message, "auth.statusText", status_text);
+    stamp(message, "auth.error", reason);
+    return;
+};
+
+private fn requires_auth(const vector::<uni_string> metadata) -> bool {
+    const let tag = new uni_string("AUTH");
+    for mutable usize i = 0; i < metadata.count(); i = i + 1 {
+        const let item = metadata.get(i).expect("Missing endpoint metadata");
+        if item == tag return true;
+    };
+    return false;
+};
+
+// Call this at the start of every AUTH-tagged handler. Missing verdicts fail closed.
+export fn error_response(HTTPMessage message) -> option::<HTTPResponse> {
+    const let ok_key = new uni_string("auth.ok");
+    const let expected = new uni_string("true");
+    match message.metadata.get(ok_key) {
+        Some(value) => if value == expected return opt.None::<HTTPResponse>(),
+        None => {}
+    };
+    const let status_key = new uni_string("auth.status");
+    const let status_text_key = new uni_string("auth.statusText");
+    const let error_key = new uni_string("auth.error");
+    const let status = message.metadata.get(status_key).or(new uni_string("401"));
+    const let status_text = message.metadata.get(status_text_key).or(new uni_string("Unauthorized"));
+    const let reason = message.metadata.get(error_key).or(new uni_string("Authentication required"));
+    const let error = new ErrorResponse(reason.cstr());
+    return opt.Some::<HTTPResponse>(error.toResponse(status.cstr(), status_text.cstr()));
+};
+
+// The async server awaits this hook before invoking the endpoint.
+export async fn before(const Server server, HTTPMessage message, const vector::<uni_string> metadata) -> void {
+    if !requires_auth(metadata) return;
+
+    const let raw = match message.getHeader("x-api-key") {
+        Some(&&value) => resolve $value,
+        None => {
+            reject_request(message, "401", "Unauthorized", "Missing API key");
+            return;
+        }
+    };
+    const let hash = crypto.sha_256(raw).clone();
+    const let result = await db.find_by_hash(hash);
+    match result {
+        Ok(found) => match found {
+            Found(key) => {
+                if key.revoked_at != #0 {
+                    reject_request(message, "403", "Forbidden", "API key revoked");
+                    return;
+                };
+                stamp(message, "auth.ok", "true");
+                stamp(message, "auth.keyId", key.id.cstr());
+                stamp(message, "auth.userId", key.user_id.cstr());
+            },
+            NotFound => reject_request(message, "401", "Unauthorized", "Invalid API key")
+        },
+        Err(_) => reject_request(message, "500", "Internal Server Error", "API key validation failed")
+    };
+    return;
+};
+
+export fn hooks() -> unordered_map::<adr, adr> {
+    const let map = new unordered_map::<adr, adr>();
+    map.set("beforeMetaAsync", before);
+    return map;
+};
