@@ -7,11 +7,8 @@ import uni_string from "uni_string";
 import Error from "Utils/Error";
 import {Text, Long} from "../../aflat_db/DBValue" under db_value;
 import {table, id_index, user_index} from "../Schema/ApiKey" under schema;
-
-union KeyLookup {
-    Found(ApiKey),
-    NotFound
-};
+import option from "Utils/option";
+import {Some, None} from "Utils/option" under opt;
 
 private fn from_row(Row row) -> ApiKey! {
     const let id = row.getByName(`id`)!.asText()!;
@@ -42,19 +39,18 @@ export async fn find_by_user_id(immutable uni_string user_id) -> ApiKey! {
 };
 
 // The current schema has no hash index; scan until one is added.
-export async fn find_by_hash(immutable uni_string hash) -> KeyLookup! {
+export async fn find_by_hash(immutable uni_string hash) -> option::<ApiKey>! {
     const let table = (await schema.table())!;
     const let scan = table.scan();
     while true {
-        const let next = await scan.next();
-        if next.isNone() {
-            return new KeyLookup->NotFound();
+        const let record = match (await scan.next()) {
+            Some(&&item) => resolve $item,
+            None => return opt.None::<ApiKey>()
         };
-        const let record = next.expect("Expected API key record");
         const let stored_hash = record.row.getByName(`secret_hash`)!.asText()!;
         if stored_hash == hash {
             const let key = from_row(record.row)!;
-            return new KeyLookup->Found($key);
+            return opt.Some($key);
         };
     };
 };

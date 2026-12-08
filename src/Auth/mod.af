@@ -67,7 +67,7 @@ export async fn before(const Server server, HTTPMessage message, const vector::<
     const let result = await db.find_by_hash(hash);
     match result {
         Ok(found) => match found {
-            Found(key) => {
+            Some(key) => {
                 if key.revoked_at != #0 {
                     reject_request(message, "403", "Forbidden", "API key revoked");
                     return;
@@ -76,7 +76,7 @@ export async fn before(const Server server, HTTPMessage message, const vector::<
                 stamp(message, "auth.keyId", key.id.cstr());
                 stamp(message, "auth.userId", key.user_id.cstr());
             },
-            NotFound => reject_request(message, "401", "Unauthorized", "Invalid API key")
+            None => reject_request(message, "401", "Unauthorized", "Invalid API key")
         },
         Err(_) => reject_request(message, "500", "Internal Server Error", "API key validation failed")
     };
