@@ -36,7 +36,7 @@ class MintKeyRequest signs JsonSerializable {
     };
 };
 
-export fn mint(uni_string body) -> HTTPResponse {
+export async fn mint(uni_string body) -> HTTPResponse {
     let req_body = match json.parse(body.cstr()) {
         Ok(val) => resolve match new MintKeyRequest(val) {
             Ok(v) => resolve v,
@@ -46,7 +46,7 @@ export fn mint(uni_string body) -> HTTPResponse {
     };
 
 
-    let key = match (run auth.mint_key(new uni_string(req_body.userId))) {
+    let key = match (await auth.mint_key(new uni_string(req_body.userId))) {
         Ok(&&k) => resolve $k,
         Err(_) => return new HTTPResponse("Failed to provision key", "500", "Internal Server Error")
     };

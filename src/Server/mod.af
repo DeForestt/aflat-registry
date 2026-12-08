@@ -3,7 +3,7 @@
 
 import Server from "HTTP/Server" under server;
 import {methodToString} from "HTTP" under http;
-import GET, POST, PUT, DELETE from "HTTP/Endpoints";
+import GET, POST, PUT, DELETE from "HTTP/AsyncEndpoints";
 import unordered_map from "Collections/unordered_map";
 import {info} from "../flat_log" under log;
 import {hooks, DYNAMIC} from "../flat_log/Middleware" under logger;
@@ -20,14 +20,14 @@ class Server signs server.Server {
     };
 
     async fn index() : GET("/", [logger.DYNAMIC()]) {
-        let resp = new HTTPResponse("Hello World", "200", "OK");
+        let resp = new HTTPResponse("Hello World\n", "200", "OK");
         resp.addHeader("Content-Type", "text/html");
         return res.accept($resp);
     };
 
     async fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
         let body = new uni_string(msg.body.cstr());
-        let response = keys.mint(body);
+        let response = await keys.mint(body);
         return res.accept($response);
     };
 
