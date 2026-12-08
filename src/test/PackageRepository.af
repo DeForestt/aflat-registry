@@ -7,8 +7,13 @@ import uni_string from "uni_string";
 import {find_by_name, insert_package} from "../Data/Repositories/Package" under packages;
 import {close_db} from "../Data" under connection;
 import {removeFile} from "files" under files;
-import {get_package} from "../Server/Package" under route;
+import {get_package, create_package} from "../Server/Package" under route;
 import {parse} from "JSON/Parse" under json;
+import HTTPMessage from "HTTP";
+import vector from "Collections/Vector";
+import {before} from "../Auth" under auth;
+import {mint_key} from "../Auth/Keys" under keys;
+import {find_by_user_id} from "../Data/Repositories/ApiKey" under key_repo;
 
 export fn register() -> void {
     test.describe("Package repository", fn () {
@@ -44,6 +49,47 @@ export fn register() -> void {
             const let name_field = parsed.get("name").expect("Missing package name");
             const let response_name = new uni_string(name_field.asString().expect("Invalid package name"));
             test.assertTrue(response_name == name);
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+
+        test.it("authenticates package creation and rejects duplicate names", fn () {
+            const let unauth_raw = `POST /api/packages HTTP/1.1\r\n\r\n`;
+            const let unauth = new HTTPMessage(unauth_raw, true);
+            const let denied = run route.create_package(unauth);
+            test.assertTrue(denied.getStatusCode() == "401");
+
+            const let user = `package-creator`;
+            const let secret = (run keys.mint_key(user.clone())).expect("Could not mint key");
+            const let raw = `POST /api/packages HTTP/1.1\r\nx-api-key: {secret}\r\n\r\n`;
+            const let request = new HTTPMessage(raw, true);
+            request.body = new uni_string("{\"name\":\"new-package\",\"repositoryUrl\":\"https://example.com/repo.git\"}");
+            const vector::<uni_string> tags = [`AUTH`];
+            run auth.before(NULL, request, tags);
+            request.body = new uni_string("{}");
+            const let missing_name = run route.create_package(request);
+            test.assertTrue(missing_name.getStatusCode() == "400");
+            request.body = new uni_string("{\"name\":\"new-package\"}");
+            const let missing_url = run route.create_package(request);
+            test.assertTrue(missing_url.getStatusCode() == "400");
+            request.body = new uni_string("{\"name\":\"bad/name\",\"repositoryUrl\":\"https://example.com/repo.git\"}");
+            const let bad_name = run route.create_package(request);
+            test.assertTrue(bad_name.getStatusCode() == "400");
+            request.body = new uni_string("{\"name\":\"new-package\",\"repositoryUrl\":\"https://example.com/repo.git\"}");
+            const let response = run route.create_package(request);
+            test.assertTrue(response.getStatusCode() == "201");
+            const let name = `new-package`;
+            const let stored = (run packages.find_by_name(name)).expect("Lookup failed");
+            const let owner = (run key_repo.find_by_user_id(user)).expect("Missing key");
+            match stored {
+                Some(package) => {
+                    test.assertTrue(package.owner_user_id == user);
+                    test.assertTrue(package.owner_key_id == owner.id);
+                },
+                None => test.assertTrue(false)
+            };
+            const let duplicate = run route.create_package(request);
+            test.assertTrue(duplicate.getStatusCode() == "409");
             connection.close_db();
             test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
         });

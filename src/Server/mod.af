@@ -12,11 +12,13 @@ import HTTPMessage from "HTTP";
 import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
 import {hooks} from "../Auth" under auth;
-import {get_package} from "./Package" under package_route;
+import {get_package, create_package} from "./Package" under package_route;
 import ErrorResponse from "./ErrorResponse";
+import AsyncLock from "concurrency";
 
 
 class Server signs server.Server {
+    private AsyncLock package_write_lock = new AsyncLock();
 
     fn logRequest() -> unordered_map::<adr, adr> : Middleware {
         return logger.hooks();
@@ -46,6 +48,12 @@ class Server signs server.Server {
             return res.accept($response);
         };
         let response = await package_route.get_package(name);
+        return res.accept($response);
+    };
+
+    async fn create_package(HTTPMessage msg) -> HTTPResponse! : POST("/api/packages", [`AUTH`, logger.DYNAMIC()]) {
+        let __guard = await my.package_write_lock.guard();
+        let response = await package_route.create_package(msg);
         return res.accept($response);
     };
 

@@ -1,11 +1,39 @@
 .needs <std>
+.needs <asm>
 
-import HTTPResponse from "HTTP";
+import HTTPMessage, HTTPResponse from "HTTP";
 import uni_string from "uni_string";
 import JsonSerializable from "JSON/Property";
 import json_field, TypedJsonProperty from "JSON/Property/Fields";
 import ErrorResponse from "./ErrorResponse";
-import {find_by_name} from "../Data/Repositories/Package" under packages;
+import {find_by_name, insert_package} from "../Data/Repositories/Package" under packages;
+import Package from "../Models/Package";
+import {error_response} from "../Auth" under auth;
+import {uuid_v4} from "Crypto" under crypto;
+import {parse} from "JSON/Parse" under parser;
+import JSON from "JSON";
+import Error from "Utils/Error";
+import {len} from "strings" under strings;
+
+class PackageRequest signs JsonSerializable {
+    @json_field
+    adr name = "";
+    @json_field
+    adr repositoryUrl = "";
+    @json_field
+    adr description = "";
+
+    fn init(const JSON obj) -> Self! {
+        const let __loaded = (my.loadFromJSON(obj))!;
+        if strings.len(my.name.get()) == 0 {
+            return new Error("Missing name in body");
+        };
+        if strings.len(my.repositoryUrl.get()) == 0 {
+            return new Error("Missing repositoryUrl in body");
+        };
+        return my;
+    };
+};
 
 class PackageResponse signs JsonSerializable {
     @json_field
@@ -22,6 +50,77 @@ class PackageResponse signs JsonSerializable {
     fn init() -> Self {
         return my;
     };
+};
+
+// The caller must serialize package creation across the check and insert.
+export async fn create_package(HTTPMessage msg) -> HTTPResponse {
+    match auth.error_response(msg) {
+        Some(&&response) => return $response,
+        None => {}
+    };
+
+    const let user_key = new uni_string("auth.userId");
+    const let key_key = new uni_string("auth.keyId");
+    const let user_id = match msg.metadata.get(user_key) {
+        Some(user) => resolve user.clone(),
+        None => return new ErrorResponse("Missing authenticated user").toResponse("500", "Internal Server Error")
+    };
+    const let key_id = match msg.metadata.get(key_key) {
+        Some(key) => resolve key.clone(),
+        None => return new ErrorResponse("Missing authenticated key").toResponse("500", "Internal Server Error")
+    };
+    const let parsed = match parser.parse(msg.body) {
+        Ok(&&obj) => resolve $obj,
+        Err(e) => {
+            const let message = e.render();
+            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
+        }
+    };
+    const let request = match new PackageRequest(parsed) {
+        Ok(&&value) => resolve $value,
+        Err(e) => {
+            const let message = e.render();
+            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
+        }
+    };
+    const let name = new uni_string(request.name.get());
+    const let url = new uni_string(request.repositoryUrl.get());
+    const let description = new uni_string(request.description.get());
+    if name.indexOf('/') >= 0 {
+        return new ErrorResponse("Package name cannot contain a slash").toResponse("400", "Bad Request");
+    };
+    const let existing = match (await packages.find_by_name(name)) {
+        Ok(&&result) => resolve $result,
+        Err(_) => return new ErrorResponse("Failed to check package").toResponse("500", "Internal Server Error")
+    };
+    if existing.isSome() {
+        return new ErrorResponse("Package name already exists").toResponse("409", "Conflict");
+    };
+    const let id = match crypto.uuid_v4() {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to create package ID").toResponse("500", "Internal Server Error")
+    };
+    long[2] now;
+    if sys_clock_gettime(0, now) < 0 {
+        return new ErrorResponse("Failed to get time").toResponse("500", "Internal Server Error");
+    };
+    const i64 created = now[0] * #1000 + now[1] / #1000000;
+    const let package = new Package($id, name.clone(), $url, $user_id, $key_id, $description, created);
+    const let inserted = await packages.insert_package(package);
+    if inserted.isErr() {
+        return new ErrorResponse("Failed to create package").toResponse("500", "Internal Server Error");
+    };
+    const let body = new PackageResponse();
+    body.id = package.id.cstr();
+    body.name = package.name.cstr();
+    body.repositoryUrl = package.repository_url.cstr();
+    body.ownerUserId = package.owner_user_id.cstr();
+    body.description = package.description.cstr();
+    const let json_body = body.serialize();
+    const let text = json_body.stringify();
+    const let response = new HTTPResponse(text.cstr(), "201", "Created");
+    response.addHeader("Content-Type", "application/json");
+    return response;
 };
 
 export async fn get_package(immutable uni_string name) -> HTTPResponse {
