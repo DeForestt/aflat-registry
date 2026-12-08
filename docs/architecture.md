@@ -1,6 +1,6 @@
 # Architecture and data model
 
-The registry is a proof of concept. Its goal is to record a package's Git repository and associate published package versions with commits and AFlat version requirements. The current HTTP API creates those records and looks up packages; it does not yet resolve versions or serve package contents.
+The registry is a proof of concept. Its goal is to record a package's Git repository and associate published package versions with commits and AFlat version requirements. The current HTTP API creates those records, looks up packages, and lists published versions; it does not yet resolve versions or serve package contents.
 
 ## Request flow
 
@@ -53,7 +53,7 @@ The ID and name indexes are unique. Package lookup currently scans rows by name.
 | `package_version_key` | Composite `package_id:version` key. |
 | `aflat_version` | AFlat version requirement, stored as text. |
 
-The ID and composite package/version indexes are unique; the package ID index is non-unique. The publication handler checks the composite index before inserting a row. This table stores references as IDs; the current write path does not reconstruct a `PackageVersion` model from a row.
+The ID and composite package/version indexes are unique; the package ID index is non-unique. The publication handler checks the composite index before inserting a row. Version listing currently scans and filters rows by package ID. This table stores references as IDs; the current write path does not reconstruct a `PackageVersion` model from a row.
 
 ## Version representation
 
@@ -61,7 +61,7 @@ The `Version` model holds a symbol and unsigned 64-bit major, minor, and patch c
 
 ## Current boundaries
 
-- No API for listing or retrieving versions, resolving dependency constraints, fetching Git data, changing or deleting records, or rotating keys.
+- No API for retrieving an individual version, resolving dependency constraints, fetching Git data, changing or deleting records, or rotating keys.
 - No identity verification during key provisioning, and no server-side verification of repository URLs or commits.
 - No schema migration system. Existing database files are not automatically updated when columns change.
 - Uniqueness relies on indexes and the callers' serialization. The current design is intended for one registry process, not independent writers or replicated databases.

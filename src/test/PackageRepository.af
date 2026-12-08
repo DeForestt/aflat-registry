@@ -11,7 +11,7 @@ import {get_package, create_package} from "../Server/Package" under route;
 import {parse} from "JSON/Parse" under json;
 import HTTPMessage from "HTTP";
 import vector from "Collections/Vector";
-import {publish} from "../Server/Version" under version_route;
+import {publish, list_versions} from "../Server/Version" under version_route;
 import {before} from "../Auth" under auth;
 import {mint_key} from "../Auth/Keys" under keys;
 import {find_by_user_id} from "../Data/Repositories/ApiKey" under key_repo;
@@ -21,6 +21,64 @@ import {Text} from "../aflat_db/DBValue" under db_value;
 
 export fn register() -> void {
     test.describe("Package repository", fn () {
+        test.it("lists versions only for the requested package", fn () {
+            const let name = new uni_string("list-test");
+            const let package = new Package(new uni_string("list-package-id"), name.clone(), new uni_string("https://example.com/repo"), new uni_string("owner"), new uni_string("key"), new uni_string(""), #1);
+            test.assertTrue((run packages.insert_package(package)).isOk());
+            const let missing_name = new uni_string("missing-package");
+            const let missing = run version_route.list_versions(missing_name);
+            test.assertTrue(missing.getStatusCode() == "404");
+            const let empty = run version_route.list_versions(name);
+            test.assertTrue(empty.getStatusCode() == "200");
+            const let empty_body = empty.getBody();
+            const let empty_json = json.parse(empty_body).expect("Invalid empty version list");
+            const let empty_list = empty_json.asList().expect("Expected a JSON array");
+            test.assertTrue(empty_list.count() == 0);
+            const let id_a = new uni_string("version-a");
+            const let id_b = new uni_string("version-b");
+            const let id_c = new uni_string("version-c");
+            const let package_id = new uni_string("list-package-id");
+            const let other_id = new uni_string("other-package-id");
+            const let v1 = new uni_string("1.0.0");
+            const let v2 = new uni_string("2.0.0");
+            const let af1 = new uni_string("^1.0.0");
+            const let af2 = new uni_string("~2.0.0");
+            const let c1 = new uni_string("commit-a");
+            const let c2 = new uni_string("commit-b");
+            const let c3 = new uni_string("other-commit");
+            const let key_id = new uni_string("key");
+            const let first = versions.make_row(id_a, package_id, v1, af1, c1, #1, key_id);
+            const let second = versions.make_row(id_b, package_id, v2, af2, c2, #2, key_id);
+            const let other = versions.make_row(id_c, other_id, v1, v1, c3, #3, key_id);
+            test.assertTrue((run versions.insert(first)).isOk());
+            test.assertTrue((run versions.insert(second)).isOk());
+            test.assertTrue((run versions.insert(other)).isOk());
+            const let response = run version_route.list_versions(name);
+            test.assertTrue(response.getStatusCode() == "200");
+            const let response_body = response.getBody();
+            const let parsed = json.parse(response_body).expect("Invalid version list");
+            const let list = parsed.asList().expect("Expected a JSON array");
+            test.assertTrue(list.count() == 2);
+            for mutable usize i = 0; i < list.count(); i = i + 1 {
+                const let item = list.get(i).expect("Missing version").get();
+                const let version = item.get("version").expect("Missing version field");
+                const let commit = item.get("commit").expect("Missing commit field");
+                const let aflat = item.get("aflatVersion").expect("Missing AFlat version field");
+                const let version_text = new uni_string(version.asString().expect("Invalid version"));
+                const let commit_text = new uni_string(commit.asString().expect("Invalid commit"));
+                const let aflat_text = new uni_string(aflat.asString().expect("Invalid AFlat version"));
+                if version_text == new uni_string("1.0.0") {
+                    test.assertTrue(commit_text == new uni_string("commit-a"));
+                    test.assertTrue(aflat_text == new uni_string("^1.0.0"));
+                } else {
+                    test.assertTrue(version_text == new uni_string("2.0.0"));
+                    test.assertTrue(commit_text == new uni_string("commit-b"));
+                    test.assertTrue(aflat_text == new uni_string("~2.0.0"));
+                };
+            };
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
         test.it("stores package versions independently by package", fn () {
             const let id = `version-id`;
             const let package_id = `package-id`;

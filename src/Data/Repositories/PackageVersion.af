@@ -4,6 +4,28 @@ import uni_string from "uni_string";
 import Row from "../../aflat_db/Row";
 import {Text, Long} from "../../aflat_db/DBValue" under db_value;
 import {version_table, package_version_index} from "../Schema/PackageVersion" under schema;
+import vector from "Collections/Vector";
+import VersionRecord from "../../Models/VersionRecord.af";
+
+export async fn list_by_package(immutable uni_string package_id) -> vector::<VersionRecord>! {
+    const let table = (await schema.version_table())!;
+    const let scan = table.scan();
+    const let versions = new vector::<VersionRecord>();
+    while true {
+        const let record = match (await scan.next()) {
+            Some(&&item) => resolve $item,
+            None => break
+        };
+        const let stored_package = record.row.getByName(`package_id`)!.asText()!;
+        if !(stored_package == package_id) continue;
+        const let version = record.row.getByName(`version`)!.asText()!;
+        const let commit = record.row.getByName(`commit`)!.asText()!;
+        const let aflat_version = record.row.getByName(`aflat_version`)!.asText()!;
+        const let entry = new VersionRecord($version, $commit, $aflat_version);
+        versions.push_back($entry);
+    };
+    return $versions;
+};
 
 export async fn exists(immutable uni_string package_id, immutable uni_string version) -> bool! {
     const let table = (await schema.version_table())!;

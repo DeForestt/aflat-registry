@@ -13,7 +13,7 @@ import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
 import {hooks} from "../Auth" under auth;
 import {get_package, create_package} from "./Package" under package_route;
-import {publish} from "./Version" under version_route;
+import {publish, list_versions} from "./Version" under version_route;
 import ErrorResponse from "./ErrorResponse";
 import AsyncLock from "concurrency";
 
@@ -46,6 +46,17 @@ class Server signs server.Server {
         if msg.endpoint.len() <= prefix.len() {
             let error = new ErrorResponse("Package name is required");
             let response = error.toResponse("400", "Bad Request");
+            return res.accept($response);
+        };
+        const int slash = name.indexOf('/');
+        if slash >= 0 {
+            const let suffix = name.subString(slash, name.len());
+            if !(suffix == `/versions`) | (slash == 0) {
+                let error = new ErrorResponse("Package not found");
+                return res.accept(error.toResponse("404", "Not Found"));
+            };
+            const let package_name = name.subString(0, slash);
+            let response = await version_route.list_versions(package_name);
             return res.accept($response);
         };
         let response = await package_route.get_package(name);

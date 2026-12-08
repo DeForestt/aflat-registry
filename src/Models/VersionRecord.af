@@ -1,0 +1,13 @@
+.needs <std>
+
+import uni_string from "uni_string";
+
+class VersionRecord {
+    uni_string version = $version;
+    uni_string commit = $commit;
+    uni_string aflat_version = $aflat_version;
+
+    fn init(uni_string &&version, uni_string &&commit, uni_string &&aflat_version) -> Self {
+        return my;
+    };
+};
