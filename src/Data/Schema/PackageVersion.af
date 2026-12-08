@@ -33,7 +33,8 @@ export async fn version_table() -> Table! {
         new ColumnSchema(`commit`, db_type.Text(), false),
         new ColumnSchema(`published_at`, db_type.Long(), false),
         new ColumnSchema(`published_by_key_id`, db_type.Text(), false),
-        new ColumnSchema(`package_version_key`, db_type.Text(), false)
+        new ColumnSchema(`package_version_key`, db_type.Text(), false),
+        new ColumnSchema(`aflat_version`, db_type.Text(), false)
     ];
     const let schema = new TableSchema(`package_versions`, $columns, []);
     const let __table = (await db.createTable($schema))!;

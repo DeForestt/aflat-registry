@@ -12,18 +12,21 @@ import Error from "Utils/Error";
 import ErrorResponse from "./ErrorResponse";
 import {error_response} from "../Auth" under auth;
 import {find_by_name} from "../Data/Repositories/Package" under packages;
-import {exists, insert} from "../Data/Repositories/PackageVersion" under versions;
+import {exists, make_row, insert} from "../Data/Repositories/PackageVersion" under versions;
 import {uuid_v4} from "Crypto" under crypto;
 
 class PublishRequest signs JsonSerializable {
     @json_field
     adr version = "";
     @json_field
+    adr aflatVersion = "";
+    @json_field
     adr commit = "";
 
     fn init(const JSON obj) -> Self! {
         const let __loaded = (my.loadFromJSON(obj))!;
         if strings.len(my.version.get()) == 0 return new Error("Missing version in body");
+        if strings.len(my.aflatVersion.get()) == 0 return new Error("Missing aflatVersion in body");
         if strings.len(my.commit.get()) == 0 return new Error("Missing commit in body");
         return my;
     };
@@ -36,6 +39,8 @@ class PublishResponse signs JsonSerializable {
     adr package = "";
     @json_field
     adr version = "";
+    @json_field
+    adr aflatVersion = "";
     @json_field
     adr commit = "";
 
@@ -66,6 +71,15 @@ private fn valid_version(immutable uni_string value) -> bool {
         };
     };
     return components == 3;
+};
+
+private fn valid_aflat_version(immutable uni_string value) -> bool {
+    if value.len() == 0 return false;
+    if (value.at(0) == '^') | (value.at(0) == '~') {
+        const let version = value.subString(1, value.len());
+        return valid_version(version);
+    };
+    return valid_version(value);
 };
 
 // The caller serializes publication across the duplicate check and insert.
@@ -105,8 +119,10 @@ export async fn publish(HTTPMessage msg, uni_string name) -> HTTPResponse {
         }
     };
     const let version = new uni_string(request.version.get());
+    const let aflat_version = new uni_string(request.aflatVersion.get());
     const let commit = new uni_string(request.commit.get());
     if !valid_version(version) return new ErrorResponse("Version must be an exact major.minor.patch with u64 components").toResponse("400", "Bad Request");
+    if !valid_aflat_version(aflat_version) return new ErrorResponse("AFlat version must be major.minor.patch with an optional ^ or ~ prefix and u64 components").toResponse("400", "Bad Request");
     const let exists = match (await versions.exists(package.id, version)) {
         Ok(value) => resolve value,
         Err(_) => return new ErrorResponse("Failed to check version").toResponse("500", "Internal Server Error")
@@ -119,13 +135,15 @@ export async fn publish(HTTPMessage msg, uni_string name) -> HTTPResponse {
     long[2] now;
     if sys_clock_gettime(0, now) < 0 return new ErrorResponse("Failed to get time").toResponse("500", "Internal Server Error");
     const i64 published_at = now[0] * #1000 + now[1] / #1000000;
-    if (await versions.insert(id, package.id, version, commit, published_at, key_id)).isErr() {
+    const let row = versions.make_row(id, package.id, version, aflat_version, commit, published_at, key_id);
+    if (await versions.insert(row)).isErr() {
         return new ErrorResponse("Failed to publish version").toResponse("500", "Internal Server Error");
     };
     const let body = new PublishResponse();
     body.id = id.cstr();
     body.package = name.cstr();
     body.version = version.cstr();
+    body.aflatVersion = aflat_version.cstr();
     body.commit = commit.cstr();
     const let json_body = body.serialize();
     const let text = json_body.stringify();

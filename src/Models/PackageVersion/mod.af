@@ -24,11 +24,12 @@ class PackageVersion {
     uni_string id = $id;
     Package package = $package;
     Version version = $version;
+    Version aflat_version = $aflat_version;
     uni_string commit = $commit;
     i64 published_at = published_at;
     ApiKey publishing_key = $publishing_key;
 
-    fn init(uni_string &&id, Package &&package, Version &&version, uni_string &&commit, i64 published_at, ApiKey &&publishing_key) -> Self {
+    fn init(uni_string &&id, Package &&package, Version &&version, Version &&aflat_version, uni_string &&commit, i64 published_at, ApiKey &&publishing_key) -> Self {
         return my;
     };
 };

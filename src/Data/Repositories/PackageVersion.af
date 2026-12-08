@@ -13,18 +13,22 @@ export async fn exists(immutable uni_string package_id, immutable uni_string ver
     return (await table.findByIndex(index, key)).isOk();
 };
 
-// Callers must serialize the duplicate check and insert.
-export async fn insert(immutable uni_string id, immutable uni_string package_id, immutable uni_string version, immutable uni_string commit, i64 published_at, immutable uni_string key_id) -> bool! {
+export fn make_row(immutable uni_string id, immutable uni_string package_id, immutable uni_string version, immutable uni_string aflat_version, immutable uni_string commit, i64 published_at, immutable uni_string key_id) -> Row {
     const let composite = `{package_id}:{version}`;
-    const let row = new Row([
+    return new Row([
         db_value.Text(id.clone()),
         db_value.Text(package_id.clone()),
         db_value.Text(version.clone()),
         db_value.Text(commit.clone()),
         db_value.Long(published_at),
         db_value.Text(key_id.clone()),
-        db_value.Text(composite.clone())
+        db_value.Text(composite.clone()),
+        db_value.Text(aflat_version.clone())
     ]);
+};
+
+// Callers must serialize the duplicate check and insert.
+export async fn insert(Row row) -> bool! {
     const let table = (await schema.version_table())!;
     const let __id = (await table.insert(row))!;
     return true;

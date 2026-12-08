@@ -15,7 +15,9 @@ import {publish} from "../Server/Version" under version_route;
 import {before} from "../Auth" under auth;
 import {mint_key} from "../Auth/Keys" under keys;
 import {find_by_user_id} from "../Data/Repositories/ApiKey" under key_repo;
-import {exists, insert} from "../Data/Repositories/PackageVersion" under versions;
+import {exists, make_row, insert} from "../Data/Repositories/PackageVersion" under versions;
+import {version_table, package_version_index} from "../Data/Schema/PackageVersion" under version_schema;
+import {Text} from "../aflat_db/DBValue" under db_value;
 
 export fn register() -> void {
     test.describe("Package repository", fn () {
@@ -25,9 +27,19 @@ export fn register() -> void {
             const let version = `1.2.3`;
             const let commit = `abc123`;
             const let key_id = `owner-key-id`;
+            const let aflat_version = `1.0.0`;
             test.assertTrue(!(run versions.exists(package_id, version)).expect("Version lookup failed"));
-            test.assertTrue((run versions.insert(id, package_id, version, commit, #1234, key_id)).isOk());
+            const let row = versions.make_row(id, package_id, version, aflat_version, commit, #1234, key_id);
+            test.assertTrue((run versions.insert(row)).isOk());
             test.assertTrue((run versions.exists(package_id, version)).expect("Version lookup failed"));
+            const let table = (run version_schema.version_table()).expect("Version table unavailable");
+            const let index = version_schema.package_version_index();
+            const let composite = `package-id:1.2.3`;
+            const let key = db_value.Text(composite.clone());
+            const let row_id = (run table.findByIndex(index, key)).expect("Version not indexed");
+            const let stored_row = (run table.getById(row_id)).expect("Version row unavailable");
+            const let stored_aflat = stored_row.getByName(`aflat_version`).expect("Missing AFlat version").asText().expect("Invalid AFlat version");
+            test.assertTrue(stored_aflat == aflat_version);
             test.assertTrue(!(run versions.exists(`other-package`, version)).expect("Version lookup failed"));
             test.assertTrue(!(run versions.exists(package_id, `1.2.4`)).expect("Version lookup failed"));
             connection.close_db();
@@ -106,14 +118,20 @@ export fn register() -> void {
             };
             const let duplicate = run route.create_package(request);
             test.assertTrue(duplicate.getStatusCode() == "409");
-            request.body = new uni_string("{\"version\":\"1.2.3\",\"commit\":\"abc123\"}");
+            request.body = new uni_string("{\"version\":\"1.2.3\",\"aflatVersion\":\"^1.0.0\",\"commit\":\"abc123\"}");
             const let published = run version_route.publish(request, name);
             test.assertTrue(published.getStatusCode() == "201");
             const let repeated = run version_route.publish(request, name);
             test.assertTrue(repeated.getStatusCode() == "409");
-            request.body = new uni_string("{\"version\":\"18446744073709551616.0.0\",\"commit\":\"abc123\"}");
+            request.body = new uni_string("{\"version\":\"18446744073709551616.0.0\",\"aflatVersion\":\"1.0.0\",\"commit\":\"abc123\"}");
             const let invalid_version = run version_route.publish(request, name);
             test.assertTrue(invalid_version.getStatusCode() == "400");
+            request.body = new uni_string("{\"version\":\"2.0.0\",\"aflatVersion\":\"^bad\",\"commit\":\"abc123\"}");
+            const let invalid_aflat = run version_route.publish(request, name);
+            test.assertTrue(invalid_aflat.getStatusCode() == "400");
+            request.body = new uni_string("{\"version\":\"2.0.0\",\"commit\":\"abc123\"}");
+            const let missing_aflat = run version_route.publish(request, name);
+            test.assertTrue(missing_aflat.getStatusCode() == "400");
             const let stranger = (run keys.mint_key(`other-user`)).expect("Could not mint key");
             const let stranger_raw = `POST /api/packages/new-package/versions HTTP/1.1\r\nx-api-key: {stranger}\r\n\r\n`;
             const let stranger_request = new HTTPMessage(stranger_raw, true);
