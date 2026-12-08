@@ -6,7 +6,7 @@ import Server from "./Server";
 
 fn main() -> int {
     let server = new Server();
-    server.listenAsync();
+    run server.listenAsync();
     uni.print(`Hello, World!\n`);
     return 0;
 };
