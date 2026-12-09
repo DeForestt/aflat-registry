@@ -8,6 +8,8 @@ src/aflat_db
 aflat_db.aflat.cfg
 src/dotenv
 dotenv.aflat.cfg
+src/json_endpoints
+json_endpoints.aflat.cfg
 DATA_MODEL.md
 fly.toml
 .git
