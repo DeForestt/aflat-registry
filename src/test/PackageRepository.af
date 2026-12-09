@@ -7,7 +7,7 @@ import uni_string from "uni_string";
 import {find_by_name, insert_package} from "../Data/Repositories/Package" under packages;
 import {close_db} from "../Data" under connection;
 import {removeFile} from "files" under files;
-import {get_package, create_package} from "../Server/Package" under route;
+import {get_package, create_package, list_packages} from "../Server/Package" under route;
 import PackageRequest from "../Server/Package";
 import PublishRequest from "../Server/Version";
 import {parse} from "JSON/Parse" under json;
@@ -23,6 +23,52 @@ import {Text} from "../aflat_db/DBValue" under db_value;
 
 export fn register() -> void {
     test.describe("Package repository", fn () {
+        test.it("lists all packages with public fields", fn () {
+            const let empty = run route.list_packages();
+            test.assertTrue(empty.getStatusCode() == "200");
+            const let empty_body = empty.getBody();
+            const let empty_json = json.parse(empty_body).expect("Invalid package list");
+            test.assertTrue(empty_json.asList().expect("Expected array").count() == 0);
+
+            const let first = new Package(`list-id-1`, `list-name-1`, new uni_string("https://example.com/one"), `owner-1`, `secret-key-1`, `first`, #1);
+            const let second = new Package(`list-id-2`, `list-name-2`, new uni_string("https://example.com/two"), `owner-2`, `secret-key-2`, `second`, #2);
+            test.assertTrue((run packages.insert_package(first)).isOk());
+            test.assertTrue((run packages.insert_package(second)).isOk());
+            const let response = run route.list_packages();
+            test.assertTrue(response.getStatusCode() == "200");
+            test.assertTrue(response.getHeader("Content-Type").isSome());
+            const let response_body = response.getBody();
+            const let parsed = json.parse(response_body).expect("Invalid package list");
+            const let list = parsed.asList().expect("Expected array");
+            test.assertTrue(list.count() == 2);
+            mutable bool found_first = false;
+            mutable bool found_second = false;
+            for mutable usize i = 0; i < list.count(); i = i + 1 {
+                const let item = list.get(i).expect("Missing package").get();
+                const let name = new uni_string(item.get("name").expect("Missing name").asString().expect("Invalid name"));
+                const let id = new uni_string(item.get("id").expect("Missing id").asString().expect("Invalid id"));
+                const let url = new uni_string(item.get("repositoryUrl").expect("Missing URL").asString().expect("Invalid URL"));
+                const let owner = new uni_string(item.get("ownerUserId").expect("Missing owner").asString().expect("Invalid owner"));
+                const let description = new uni_string(item.get("description").expect("Missing description").asString().expect("Invalid description"));
+                test.assertTrue(item.get("ownerKeyId").isNone());
+                if name == `list-name-1` {
+                    found_first = true;
+                    test.assertTrue(id == `list-id-1`);
+                    test.assertTrue(url == new uni_string("https://example.com/one"));
+                    test.assertTrue(owner == `owner-1`);
+                    test.assertTrue(description == `first`);
+                } else if name == `list-name-2` {
+                    found_second = true;
+                    test.assertTrue(id == `list-id-2`);
+                    test.assertTrue(url == new uni_string("https://example.com/two"));
+                    test.assertTrue(owner == `owner-2`);
+                    test.assertTrue(description == `second`);
+                };
+            };
+            test.assertTrue(found_first & found_second);
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
         test.it("lists versions only for the requested package", fn () {
             const let name = new uni_string("list-test");
             const let package = new Package(new uni_string("list-package-id"), name.clone(), new uni_string("https://example.com/repo"), new uni_string("owner"), new uni_string("key"), new uni_string(""), #1);

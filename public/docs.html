@@ -37,6 +37,10 @@
       <p>Returns <code>200</code> with <code>{"key":"..."}</code>. A duplicate user currently returns <code>500</code>.</p>
     </section>
     <section>
+      <h3><span class="tag">GET</span> <code>/api/packages</code></h3>
+      <p>List all packages. Returns a JSON array; an empty registry returns <code>[]</code>.</p>
+      <pre><code>curl "$BASE/api/packages"</code></pre>
+
       <h3><span class="tag">POST</span> <code>/api/packages</code></h3>
       <p>Register a package. Requires a key. <code>name</code> and <code>repositoryUrl</code> are required nonempty strings; <code>name</code> cannot contain a slash. <code>description</code> is optional.</p>
       <pre><code>curl -X POST "$BASE/api/packages" \

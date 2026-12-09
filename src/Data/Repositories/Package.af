@@ -6,6 +6,7 @@ import uni_string from "uni_string";
 import {Text, Long} from "../../aflat_db/DBValue" under db_value;
 import {package_table} from "../Schema/Package" under schema;
 import option from "Utils/option";
+import vector from "Collections/Vector";
 import {Some, None} from "Utils/option" under opt;
 
 private fn from_row(Row row) -> Package! {
@@ -34,6 +35,21 @@ export async fn find_by_name(immutable uni_string name) -> option::<Package>! {
             return opt.Some($package);
         };
     };
+};
+
+export async fn list_all() -> vector::<Package>! {
+    const let table = (await schema.package_table())!;
+    const let scan = table.scan();
+    const let items = new vector::<Package>();
+    while true {
+        const let record = match (await scan.next()) {
+            Some(&&item) => resolve $item,
+            None => break
+        };
+        const let package = from_row(record.row)!;
+        items.push_back($package);
+    };
+    return $items;
 };
 
 // Callers must serialize duplicate checks and inserts.

@@ -14,7 +14,7 @@ import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
 import MintKeyRequest from "./Keys";
 import {hooks} from "../Auth" under auth;
-import {get_package, create_package} from "./Package" under package_route;
+import {get_package, create_package, list_packages} from "./Package" under package_route;
 import PackageRequest from "./Package";
 import {publish, list_versions} from "./Version" under version_route;
 import PublishRequest from "./Version";
@@ -60,6 +60,11 @@ class Server signs server.Server {
 
     async fn create_api_key(HTTPMessage msg, uni_string _data, MintKeyRequest req) -> HTTPResponse! : Post::<MintKeyRequest>("/api/keys", [logger.DYNAMIC()]) {
         let response = await keys.mint(req);
+        return res.accept($response);
+    };
+
+    async fn list_packages() -> HTTPResponse! : GET("/api/packages", [logger.DYNAMIC()]) {
+        let response = await package_route.list_packages();
         return res.accept($response);
     };
 

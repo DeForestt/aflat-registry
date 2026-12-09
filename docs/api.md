@@ -45,6 +45,16 @@ The creating key and its user become the package owner. The key ID is stored int
 
 A successful creation returns `201 Created`. An existing name returns `409 Conflict`.
 
+## List packages
+
+`GET /api/packages` — public
+
+```sh
+curl -i http://localhost:8080/api/packages
+```
+
+Returns `200 OK` and a JSON array of packages, each with the same fields as the package lookup response. An empty registry returns `[]`. The order is unspecified.
+
 ## Look up a package
 
 `GET /api/packages/:name` — public
@@ -53,7 +63,7 @@ A successful creation returns `201 Created`. An existing name returns `409 Confl
 curl -i http://localhost:8080/api/packages/example-package
 ```
 
-The response uses the same JSON fields as package creation and returns `200 OK`. A missing package returns `404 Not Found`; a missing name returns `400 Bad Request`.
+The response uses the same JSON fields as package creation and returns `200 OK`. A missing package returns `404 Not Found`.
 
 ## Publish a package version
 

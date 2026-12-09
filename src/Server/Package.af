@@ -6,11 +6,15 @@ import uni_string from "uni_string";
 import JsonSerializable from "JSON/Property";
 import json_field, TypedJsonProperty from "JSON/Property/Fields";
 import ErrorResponse from "./ErrorResponse";
-import {find_by_name, insert_package} from "../Data/Repositories/Package" under packages;
+import {find_by_name, insert_package, list_all} from "../Data/Repositories/Package" under packages;
 import Package from "../Models/Package";
 import {error_response} from "../Auth" under auth;
 import {uuid_v4} from "Crypto" under crypto;
 import JSON from "JSON";
+import {List} from "JSON" under json;
+import vector from "Collections/Vector";
+import Box from "Memory";
+import {wrap} from "Memory" under box;
 import Error from "Utils/Error";
 import {len} from "strings" under strings;
 
@@ -129,4 +133,29 @@ export async fn get_package(immutable uni_string name) -> HTTPResponse {
         },
         Err(_) => return new ErrorResponse("Failed to retrieve package").toResponse("500", "Internal Server Error")
     };
+};
+
+export async fn list_packages() -> HTTPResponse {
+    const let records = match (await packages.list_all()) {
+        Ok(&&value) => resolve $value,
+        Err(_) => return new ErrorResponse("Failed to retrieve packages").toResponse("500", "Internal Server Error")
+    };
+    const let items = new vector::<Box::<JSON>>();
+    for mutable usize i = 0; i < records.count(); i = i + 1 {
+        const let package = records.get(i).expect("Missing package");
+        const let entry = new PackageResponse();
+        entry.id = package.id.cstr();
+        entry.name = package.name.cstr();
+        entry.repositoryUrl = package.repository_url.cstr();
+        entry.ownerUserId = package.owner_user_id.cstr();
+        entry.description = package.description.cstr();
+        const let value = entry.serialize();
+        const let wrapped = box.wrap($value);
+        items.push_back($wrapped);
+    };
+    const let body = json.List($items);
+    const let text = body.stringify();
+    const let response = new HTTPResponse(text.cstr(), "200", "OK");
+    response.addHeader("Content-Type", "application/json");
+    return response;
 };
