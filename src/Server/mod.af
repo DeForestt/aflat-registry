@@ -4,6 +4,7 @@
 import Server from "HTTP/Server" under server;
 import {methodToString} from "HTTP" under http;
 import GET, POST, PUT, DELETE from "HTTP/AsyncEndpoints";
+import Post from "../json_endpoints/Async";
 import unordered_map from "Collections/unordered_map";
 import {info} from "../flat_log" under log;
 import {hooks, DYNAMIC} from "../flat_log/Middleware" under logger;
@@ -11,6 +12,7 @@ import {accept, reject} from "Utils/result" under res;
 import HTTPMessage from "HTTP";
 import uni_string from "uni_string";
 import {mint} from "./Keys" under keys;
+import MintKeyRequest from "./Keys";
 import {hooks} from "../Auth" under auth;
 import {get_package, create_package} from "./Package" under package_route;
 import {publish, list_versions} from "./Version" under version_route;
@@ -54,9 +56,8 @@ class Server signs server.Server {
         };
     };
 
-    async fn create_api_key(HTTPMessage msg) -> HTTPResponse! : POST("/api/keys", [logger.DYNAMIC()]) {
-        let body = new uni_string(msg.body.cstr());
-        let response = await keys.mint(body);
+    async fn create_api_key(HTTPMessage msg, uni_string _data, MintKeyRequest req) -> HTTPResponse! : Post::<MintKeyRequest>("/api/keys", [logger.DYNAMIC()]) {
+        let response = await keys.mint(req);
         return res.accept($response);
     };
 

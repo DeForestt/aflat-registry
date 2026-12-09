@@ -43,22 +43,7 @@ private fn error_response(const adr message, const adr status, const adr status_
 };
 
 
-export async fn mint(uni_string body) -> HTTPResponse {
-    let req_body = match json.parse(body.cstr()) {
-        Ok(val) => resolve match new MintKeyRequest(val) {
-            Ok(v) => resolve v,
-            Err(e) => {
-                const let message = e.render();
-                return error_response(message.cstr(), "400", "Bad Request");
-            }
-        },
-        Err(e) => {
-            const let message = e.render();
-            return error_response(message.cstr(), "400", "Bad Request");
-        }
-    };
-
-
+export async fn mint(MintKeyRequest req_body) -> HTTPResponse {
     let key = match (await auth.mint_key(new uni_string(req_body.userId))) {
         Ok(&&k) => resolve $k,
         Err(_) => return error_response("Failed to provision key", "500", "Internal Server Error")
