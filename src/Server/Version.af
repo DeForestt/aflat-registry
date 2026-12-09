@@ -6,7 +6,6 @@ import uni_string from "uni_string";
 import JSON from "JSON";
 import JsonSerializable from "JSON/Property";
 import json_field, TypedJsonProperty from "JSON/Property/Fields";
-import {parse} from "JSON/Parse" under parser;
 import {len} from "strings" under strings;
 import Error from "Utils/Error";
 import ErrorResponse from "./ErrorResponse";
@@ -129,7 +128,7 @@ private fn valid_aflat_version(immutable uni_string value) -> bool {
 };
 
 // The caller serializes publication across the duplicate check and insert.
-export async fn publish(HTTPMessage msg, uni_string name) -> HTTPResponse {
+export async fn publish(HTTPMessage msg, uni_string name, PublishRequest request) -> HTTPResponse {
     match auth.error_response(msg) {
         Some(&&response) => return $response,
         None => {}
@@ -149,20 +148,6 @@ export async fn publish(HTTPMessage msg, uni_string name) -> HTTPResponse {
     };
     if !(package.owner_key_id == key_id) {
         return new ErrorResponse("API key does not own package").toResponse("403", "Forbidden");
-    };
-    const let parsed = match parser.parse(msg.body) {
-        Ok(&&value) => resolve $value,
-        Err(e) => {
-            const let message = e.render();
-            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
-        }
-    };
-    const let request = match new PublishRequest(parsed) {
-        Ok(&&value) => resolve $value,
-        Err(e) => {
-            const let message = e.render();
-            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
-        }
     };
     const let version = new uni_string(request.version.get());
     const let aflat_version = new uni_string(request.aflatVersion.get());

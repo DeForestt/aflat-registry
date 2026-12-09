@@ -3,7 +3,7 @@
 
 import Server from "HTTP/Server" under server;
 import {methodToString} from "HTTP" under http;
-import GET, POST, PUT, DELETE from "HTTP/AsyncEndpoints";
+import GET from "HTTP/AsyncEndpoints";
 import Post from "../json_endpoints/Async";
 import unordered_map from "Collections/unordered_map";
 import {info} from "../flat_log" under log;
@@ -15,7 +15,9 @@ import {mint} from "./Keys" under keys;
 import MintKeyRequest from "./Keys";
 import {hooks} from "../Auth" under auth;
 import {get_package, create_package} from "./Package" under package_route;
+import PackageRequest from "./Package";
 import {publish, list_versions} from "./Version" under version_route;
+import PublishRequest from "./Version";
 import ErrorResponse from "./ErrorResponse";
 import AsyncLock from "concurrency";
 import {openFile} from "files" under fs;
@@ -83,13 +85,14 @@ class Server signs server.Server {
         return res.accept($response);
     };
 
-    async fn write_package(HTTPMessage msg, uni_string path) -> HTTPResponse! : POST("/api/packages/:*", [`AUTH`, logger.DYNAMIC()]) {
+    async fn create_package(HTTPMessage msg, uni_string path, PackageRequest request) -> HTTPResponse! : Post::<PackageRequest>("/api/packages", [`AUTH`, logger.DYNAMIC()]) {
         let __guard = await my.package_write_lock.guard();
-        const let prefix = `/api/packages`;
-        if msg.endpoint.len() == prefix.len() {
-            let response = await package_route.create_package(msg);
-            return res.accept($response);
-        };
+        let response = await package_route.create_package(msg, request);
+        return res.accept($response);
+    };
+
+    async fn publish_version(HTTPMessage msg, uni_string path, PublishRequest request) -> HTTPResponse! : Post::<PublishRequest>("/api/packages/:*", [`AUTH`, logger.DYNAMIC()]) {
+        let __guard = await my.package_write_lock.guard();
         const int slash = path.indexOf('/');
         if slash <= 0 {
             let error = new ErrorResponse("Expected /api/packages/:name/versions");
@@ -101,7 +104,7 @@ class Server signs server.Server {
             return res.accept(error.toResponse("404", "Not Found"));
         };
         const let name = path.subString(0, slash);
-        let response = await version_route.publish(msg, name);
+        let response = await version_route.publish(msg, name, request);
         return res.accept($response);
     };
 

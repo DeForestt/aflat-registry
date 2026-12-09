@@ -10,7 +10,6 @@ import {find_by_name, insert_package} from "../Data/Repositories/Package" under 
 import Package from "../Models/Package";
 import {error_response} from "../Auth" under auth;
 import {uuid_v4} from "Crypto" under crypto;
-import {parse} from "JSON/Parse" under parser;
 import JSON from "JSON";
 import Error from "Utils/Error";
 import {len} from "strings" under strings;
@@ -53,7 +52,7 @@ class PackageResponse signs JsonSerializable {
 };
 
 // The caller must serialize package creation across the check and insert.
-export async fn create_package(HTTPMessage msg) -> HTTPResponse {
+export async fn create_package(HTTPMessage msg, PackageRequest request) -> HTTPResponse {
     match auth.error_response(msg) {
         Some(&&response) => return $response,
         None => {}
@@ -68,20 +67,6 @@ export async fn create_package(HTTPMessage msg) -> HTTPResponse {
     const let key_id = match msg.metadata.get(key_key) {
         Some(key) => resolve key.clone(),
         None => return new ErrorResponse("Missing authenticated key").toResponse("500", "Internal Server Error")
-    };
-    const let parsed = match parser.parse(msg.body) {
-        Ok(&&obj) => resolve $obj,
-        Err(e) => {
-            const let message = e.render();
-            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
-        }
-    };
-    const let request = match new PackageRequest(parsed) {
-        Ok(&&value) => resolve $value,
-        Err(e) => {
-            const let message = e.render();
-            return new ErrorResponse(message.cstr()).toResponse("400", "Bad Request");
-        }
     };
     const let name = new uni_string(request.name.get());
     const let url = new uni_string(request.repositoryUrl.get());

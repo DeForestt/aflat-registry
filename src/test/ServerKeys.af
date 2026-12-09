@@ -3,6 +3,7 @@
 
 import {describe, it, assertTrue} from "ATest" under test;
 import {mint} from "../Server/Keys" under handler;
+import MintKeyRequest from "../Server/Keys";
 import {parse} from "JSON/Parse" under json;
 import {close_db} from "../Data" under connection;
 import {removeFile} from "files" under files;
@@ -24,27 +25,23 @@ export fn register() -> void {
             const let missing = new uni_string("{}");
             const let wrong_type = new uni_string("{\"userId\":42}");
             const let empty = new uni_string("{\"userId\":\"\"}");
-            const let a = run handler.mint(malformed);
-            const let b = run handler.mint(missing);
-            const let c = run handler.mint(wrong_type);
-            const let d = run handler.mint(empty);
-            test.assertTrue(a.getStatusCode() == "400");
-            test.assertTrue(b.getStatusCode() == "400");
-            test.assertTrue(c.getStatusCode() == "400");
-            test.assertTrue(d.getStatusCode() == "400");
-            const let parse_error = json.parse(malformed.cstr());
-            const let parse_message = parse_error.unwrapErr().render();
-            const let expected_message = new uni_string(parse_message.cstr());
-            test.assertTrue(a.getHeader("Content-Type").isSome());
-            test.assertTrue(error_message(a).expect("Invalid error JSON") == expected_message);
-            test.assertTrue(error_message(b).expect("Invalid error JSON") == `Error: Missing userId in body`);
-            test.assertTrue(error_message(c).expect("Invalid error JSON") == `Error: JsonSerializable: field 'userId' has the wrong JSON type`);
-            test.assertTrue(error_message(d).expect("Invalid error JSON") == `Error: Missing userId in body`);
+            test.assertTrue(json.parse(malformed.cstr()).isErr());
+            const let missing_json_1 = json.parse(missing.cstr()).expect("Expected JSON");
+            const let b = new MintKeyRequest(missing_json_1);
+            const let wrong_type_json_1 = json.parse(wrong_type.cstr()).expect("Expected JSON");
+            const let c = new MintKeyRequest(wrong_type_json_1);
+            const let empty_json_1 = json.parse(empty.cstr()).expect("Expected JSON");
+            const let d = new MintKeyRequest(empty_json_1);
+            test.assertTrue(b.isErr());
+            test.assertTrue(c.isErr());
+            test.assertTrue(d.isErr());
         });
 
         test.it("returns a JSON key and handles duplicate provisioning", fn () {
             const let body = new uni_string("{\"userId\":\"server-key-test\"}");
-            const let response = run handler.mint(body);
+            const let body_json_1 = json.parse(body.cstr()).expect("Expected JSON");
+            const let request = new MintKeyRequest(body_json_1).expect("Expected valid request");
+            const let response = run handler.mint(request);
             test.assertTrue(response.getStatusCode() == "200");
             test.assertTrue(response.getHeader("Content-Type").isSome());
             const let text = response.getBody();
@@ -54,7 +51,9 @@ export fn register() -> void {
             const let key_string = new uni_string(key);
             test.assertTrue(key_string.len() > 0);
 
-            const let duplicate = run handler.mint(body);
+            const let body_json_2 = json.parse(body.cstr()).expect("Expected JSON");
+            const let duplicate_request = new MintKeyRequest(body_json_2).expect("Expected valid request");
+            const let duplicate = run handler.mint(duplicate_request);
             test.assertTrue(duplicate.getStatusCode() == "500");
             test.assertTrue(duplicate.getHeader("Content-Type").isSome());
             test.assertTrue(error_message(duplicate).expect("Invalid error JSON") == `Failed to provision key`);
