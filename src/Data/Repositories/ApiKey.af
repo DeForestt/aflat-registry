@@ -6,7 +6,7 @@ import Row from "../../aflat_db/Row";
 import uni_string from "uni_string";
 import Error from "Utils/Error";
 import {Text, Long} from "../../aflat_db/DBValue" under db_value;
-import {table, id_index, user_index} from "../Schema/ApiKey" under schema;
+import {table, id_index, user_index, hash_index} from "../Schema/ApiKey" under schema;
 import option from "Utils/option";
 import {Some, None} from "Utils/option" under opt;
 
@@ -38,20 +38,12 @@ export async fn find_by_user_id(immutable uni_string user_id) -> ApiKey! {
     return await find(table, index, user_id);
 };
 
-// The current schema has no hash index; scan until one is added.
 export async fn find_by_hash(immutable uni_string hash) -> option::<ApiKey>! {
     const let table = (await schema.table())!;
-    const let scan = table.scan();
-    while true {
-        const let record = match (await scan.next()) {
-            Some(&&item) => resolve $item,
-            None => return opt.None::<ApiKey>()
-        };
-        const let stored_hash = record.row.getByName(`secret_hash`)!.asText()!;
-        if stored_hash == hash {
-            const let key = from_row(record.row)!;
-            return opt.Some($key);
-        };
+    const let index = schema.hash_index();
+    match (await find(table, index, hash)) {
+        Ok(&&key) => return opt.Some($key),
+        Err(_) => return opt.None::<ApiKey>()
     };
 };
 

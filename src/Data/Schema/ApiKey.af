@@ -15,10 +15,30 @@ export fn user_index() -> uni_string {
     return new uni_string("api_keys_by_user_id");
 };
 
+export fn hash_index() -> uni_string {
+    return new uni_string("api_keys_by_secret_hash");
+};
+
 export async fn table() -> Table! {
     const let db = await connection.get_db();
     match (await db.table(`api_keys`)) {
-        Ok(&&table) => return table,
+        Ok(_) => {
+            // The table already exists (the production case). Make
+            // sure the hash index exists too: createIndex builds it
+            // over the rows already in the heap and never rewrites
+            // them. On every later open the index is already
+            // registered, which createIndex reports as an error;
+            // that one is expected, anything else is real.
+            const let hash_schema = new IndexSchema(hash_index(), 2, true);
+            match (await db.createIndex(`api_keys`, $hash_schema)) {
+                Ok(_) => {},
+                Err(&&e) => {
+                    const let message = new uni_string(e.render().cstr());
+                    if !message.contains(`Index already exists`) return e;
+                }
+            };
+            return await db.table(`api_keys`);
+        },
         _ => {}
     };
 
@@ -35,5 +55,7 @@ export async fn table() -> Table! {
     const let __id_index = (await db.createIndex(`api_keys`, $id_schema))!;
     const let user_schema = new IndexSchema(user_index(), 1, true);
     const let __user_index = (await db.createIndex(`api_keys`, $user_schema))!;
+    const let hash_schema = new IndexSchema(hash_index(), 2, true);
+    const let __hash_index = (await db.createIndex(`api_keys`, $hash_schema))!;
     return await db.table(`api_keys`);
 };

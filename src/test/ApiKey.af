@@ -3,10 +3,17 @@
 
 import {describe, it, beforeEach, afterEach, assertTrue} from "ATest" under test;
 import ApiKey from "../Models/ApiKey";
-import {create_key, find_by_id, find_by_user_id} from "../Data/Repositories/ApiKey" under keys;
-import {close_db} from "../Data" under connection;
+import {create_key, find_by_id, find_by_user_id, find_by_hash} from "../Data/Repositories/ApiKey" under keys;
+import {close_db, get_db} from "../Data" under connection;
 import {removeFile} from "files" under files;
 import {print} from "io" under io;
+import {Some, None} from "Utils/option" under opt;
+import uni_string from "uni_string";
+import TableSchema, ColumnSchema from "../aflat_db/Schemas";
+import IndexSchema from "../aflat_db/Index";
+import Row from "../aflat_db/Row";
+import {Text, Long} from "../aflat_db/Schemas/Types" under db_type;
+import {Text, Long} from "../aflat_db/DBValue" under db_value;
 
 export fn register() -> void {
     test.describe("API key repository", fn () {
@@ -42,6 +49,21 @@ export fn register() -> void {
             test.assertTrue(by_user.id == id);
         });
 
+        test.it("finds a key by hash", fn () {
+            const let hash = `test-secret-hash`;
+            const let found = (run keys.find_by_hash(hash)).expect("API key lookup by hash failed");
+            match found {
+                Some(&&key) => {
+                    test.assertTrue(key.id == `registry-test-api-key-1`);
+                    test.assertTrue(key.user_id == `registry-test-api-user-1`);
+                },
+                None => test.assertTrue(false)
+            };
+            const let no_hash = `no-such-hash`;
+            const let missing = (run keys.find_by_hash(no_hash)).expect("API key lookup by missing hash failed");
+            test.assertTrue(!missing.isSome());
+        });
+
         test.it("rejects duplicate IDs and user IDs", fn () {
             const let id = `registry-test-api-key-1`;
             const let user = `registry-test-api-user-1`;
@@ -55,6 +77,59 @@ export fn register() -> void {
             const let missing = `registry-test-api-key-missing`;
             test.assertTrue((run keys.find_by_id(missing)).isErr());
             test.assertTrue((run keys.find_by_user_id(missing)).isErr());
+        });
+    });
+
+    test.describe("API key hash index migration", fn () {
+        test.beforeEach(fn () {
+            // Build the pre-index state by hand: the api_keys table
+            // as production had it before the hash index existed —
+            // id and user indexes only — with one key already stored.
+            const let db = run connection.get_db();
+            const let columns = [
+                new ColumnSchema(`id`, db_type.Text(), false),
+                new ColumnSchema(`user_id`, db_type.Text(), false),
+                new ColumnSchema(`secret_hash`, db_type.Text(), false),
+                new ColumnSchema(`published_at`, db_type.Long(), false),
+                new ColumnSchema(`revoked_at`, db_type.Long(), false)
+            ];
+            const let table_schema = new TableSchema(`api_keys`, $columns, []);
+            const let __created = (run db.createTable($table_schema)).expect("Failed to create legacy api_keys table");
+            const let id_schema = new IndexSchema(new uni_string("api_keys_by_id"), 0, true);
+            const let __id_index = (run db.createIndex(`api_keys`, $id_schema)).expect("Failed to create legacy id index");
+            const let user_schema = new IndexSchema(new uni_string("api_keys_by_user_id"), 1, true);
+            const let __user_index = (run db.createIndex(`api_keys`, $user_schema)).expect("Failed to create legacy user index");
+            const let table = (run db.table(`api_keys`)).expect("Failed to open legacy api_keys table");
+            const let row = new Row([
+                db_value.Text(`registry-test-api-key-1`),
+                db_value.Text(`registry-test-api-user-1`),
+                db_value.Text(`test-secret-hash`),
+                db_value.Long(#12345),
+                db_value.Long(#0)
+            ]);
+            const let __row = (run table.insert(row)).expect("Failed to insert legacy key row");
+            connection.close_db();
+        });
+
+        test.afterEach(fn () {
+            connection.close_db();
+            test.assertTrue(files.removeFile("/tmp/aflat_registry_db.db").isOk());
+        });
+
+        test.it("adds the hash index to an existing table without losing rows", fn () {
+            const let hash = `test-secret-hash`;
+            const let found = (run keys.find_by_hash(hash)).expect("API key lookup by hash failed");
+            match found {
+                Some(&&key) => {
+                    test.assertTrue(key.id == `registry-test-api-key-1`);
+                    test.assertTrue(key.user_id == `registry-test-api-user-1`);
+                    test.assertTrue(key.published_at == #12345);
+                },
+                None => test.assertTrue(false)
+            };
+            const let id = `registry-test-api-key-1`;
+            const let by_id = (run keys.find_by_id(id)).expect("API key lookup by ID failed");
+            test.assertTrue(by_id.secret_hash == `test-secret-hash`);
         });
     });
 
