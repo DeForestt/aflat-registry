@@ -5,10 +5,12 @@
 /flat_log.aflat.cfg
 /src/aflat_db/
 /src/dotenv/
+/src/af_cache/
 /src/json_endpoints/
 /json_endpoints.aflat.cfg
 /aflat_db.aflat.cfg
 /dotenv.aflat.cfg
+/af_cache.aflat.cfg
 /DATA_MODEL.md
 /.env
 /aflat-usage.md

@@ -21,6 +21,7 @@ import PublishRequest from "./Version";
 import ErrorResponse from "./ErrorResponse";
 import AsyncLock from "concurrency";
 import {openFile} from "files" under fs;
+import {minutes, hooks, invalidateAll} from "../af_cache/http" under cache;
 
 
 class Server signs server.Server {
@@ -33,6 +34,11 @@ class Server signs server.Server {
     fn apiKeyGate() -> unordered_map::<adr, adr> : Middleware {
         return auth.hooks();
     };
+
+    fn cache() -> unordered_map::<adr, adr> : Middleware {
+        return cache.hooks();
+    };
+
 
     async fn index() : GET("/", [logger.DYNAMIC()]) {
         let resp = new HTTPResponse("Hello World\n", "200", "OK");
@@ -63,12 +69,12 @@ class Server signs server.Server {
         return res.accept($response);
     };
 
-    async fn list_packages() -> HTTPResponse! : GET("/api/packages", [logger.DYNAMIC()]) {
+    async fn list_packages() -> HTTPResponse! : GET("/api/packages", [logger.DYNAMIC(), cache.minutes(15)]) {
         let response = await package_route.list_packages();
         return res.accept($response);
     };
 
-    async fn get_package(HTTPMessage msg, uni_string name) -> HTTPResponse! : GET("/api/packages/:*", [logger.DYNAMIC()]) {
+    async fn get_package(HTTPMessage msg, uni_string name) -> HTTPResponse! : GET("/api/packages/:*", [logger.DYNAMIC(), cache.minutes(15)]) {
         const let prefix = `/api/packages`;
         if msg.endpoint.len() <= prefix.len() {
             let error = new ErrorResponse("Package name is required");
@@ -93,6 +99,7 @@ class Server signs server.Server {
     async fn create_package(HTTPMessage msg, uni_string path, PackageRequest request) -> HTTPResponse! : Post::<PackageRequest>("/api/packages", [`AUTH`, logger.DYNAMIC()]) {
         let __guard = await my.package_write_lock.guard();
         let response = await package_route.create_package(msg, request);
+        if response.getStatusCode() == "201" cache.invalidateAll();
         return res.accept($response);
     };
 
@@ -110,6 +117,7 @@ class Server signs server.Server {
         };
         const let name = path.subString(0, slash);
         let response = await version_route.publish(msg, name, request);
+        if response.getStatusCode() == "201" cache.invalidateAll();
         return res.accept($response);
     };
 
